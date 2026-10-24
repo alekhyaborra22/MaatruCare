@@ -35,6 +35,7 @@ import {
   getReferralEvents, 
   getFollowUpTasks 
 } from '../../services/referralService';
+import { calculateReferralSla } from '../../services/slaEscalationService';
 import { ReportUploadModal } from '../../components/reports/ReportUploadModal';
 import { ExtractionReviewModal } from '../../components/reports/ExtractionReviewModal';
 import { ReportCard } from '../../components/reports/ReportCard';
@@ -53,7 +54,9 @@ import {
   Building2,
   CalendarCheck,
   History,
-  CheckCircle2
+  CheckCircle2,
+  Clock,
+  AlertTriangle
 } from 'lucide-react';
 
 export function PatientDashboard() {
@@ -473,40 +476,63 @@ export function PatientDashboard() {
               {selectedReferral ? (
                 <div className="space-y-6">
                   {/* Active Referral Metadata Card */}
-                  <div className="p-4 rounded-2xl bg-white border border-brand-lavender-light shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Building2 className="w-4 h-4 text-brand-primary" />
-                        <span className="font-bold text-brand-deep text-sm">
-                          {selectedReferral.facility_name}
-                        </span>
-                        <Badge
-                          variant={
-                            selectedReferral.triage_priority === 'critical'
-                              ? 'emergency'
-                              : selectedReferral.triage_priority === 'urgent'
-                              ? 'warning'
-                              : 'primary'
-                          }
-                          size="sm"
-                        >
-                          {selectedReferral.triage_priority.toUpperCase()} PRIORITY
-                        </Badge>
-                      </div>
-                      <p className="text-brand-text">
-                        <strong>Reason:</strong> {selectedReferral.urgency_reason}
-                      </p>
-                    </div>
+                  {(() => {
+                    const sla = calculateReferralSla(selectedReferral, referralEvents);
+                    return (
+                      <div className="p-4 rounded-2xl bg-white border border-brand-lavender-light shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Building2 className="w-4 h-4 text-brand-primary" />
+                            <span className="font-bold text-brand-deep text-sm">
+                              {selectedReferral.facility_name}
+                            </span>
+                            <Badge
+                              variant={
+                                selectedReferral.triage_priority === 'critical'
+                                  ? 'emergency'
+                                  : selectedReferral.triage_priority === 'urgent'
+                                  ? 'warning'
+                                  : 'primary'
+                              }
+                              size="sm"
+                            >
+                              {selectedReferral.triage_priority.toUpperCase()} PRIORITY
+                            </Badge>
 
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="text-right">
-                        <span className="text-brand-muted block text-[11px]">Logged Since</span>
-                        <span className="font-medium text-brand-deep">
-                          {new Date(selectedReferral.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
+                            {/* Transparent SLA Status */}
+                            {sla.slaStatus === 'escalated' ? (
+                              <Badge variant="emergency" size="sm" className="flex items-center gap-1 font-bold animate-pulse">
+                                <AlertTriangle className="w-3 h-3 text-amber-300" />
+                                EXPEDITED &bull; SUPERVISOR MONITORING ACTIVE
+                              </Badge>
+                            ) : sla.isBreached ? (
+                              <Badge variant="warning" size="sm" className="flex items-center gap-1 font-bold">
+                                <Clock className="w-3 h-3 text-amber-700" />
+                                STAGE UNDER HOSPITAL TRIAGE REVIEW
+                              </Badge>
+                            ) : (
+                              <Badge variant="success" size="sm" className="flex items-center gap-1 text-[11px]">
+                                <Clock className="w-3 h-3 text-emerald-700" />
+                                SLA ON TRACK ({sla.elapsedMinutes}m / {sla.targetSlaMinutes}m)
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-brand-text">
+                            <strong>Reason:</strong> {selectedReferral.urgency_reason}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0">
+                          <div className="text-right">
+                            <span className="text-brand-muted block text-[11px]">Logged Since</span>
+                            <span className="font-medium text-brand-deep">
+                              {new Date(selectedReferral.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  </div>
+                    );
+                  })()}
 
                   {/* Upgraded 6-Stage Visual Stepper */}
                   <ReferralStageTracker

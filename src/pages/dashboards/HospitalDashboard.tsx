@@ -10,6 +10,10 @@ import {
   ReferralEventRecord,
   AuthorizedFacility,
   ReferralStageKey,
+  ReferralSlaConfig,
+  ReferralEscalationRecord,
+  SlaCalculationResult,
+  EscalationSweepReport,
 } from '../../types';
 import {
   getAuthorizedFacilities,
@@ -22,6 +26,15 @@ import {
   assignFollowUp,
 } from '../../services/referralService';
 import {
+  calculateReferralSla,
+  getSlaConfigs,
+  getFacilityEscalations,
+  runEscalationSweep,
+} from '../../services/slaEscalationService';
+import { EscalationModal } from '../../components/sla/EscalationModal';
+import { ResolveEscalationModal } from '../../components/sla/ResolveEscalationModal';
+import { SlaConfigModal } from '../../components/sla/SlaConfigModal';
+import {
   Building2,
   Clock,
   AlertOctagon,
@@ -33,9 +46,11 @@ import {
   Stethoscope,
   CalendarCheck,
   RefreshCw,
-  FileText,
   X,
   History,
+  AlertTriangle,
+  Sliders,
+  Search,
 } from 'lucide-react';
 
 export function HospitalDashboard() {
@@ -44,13 +59,18 @@ export function HospitalDashboard() {
   const [facilities, setFacilities] = useState<AuthorizedFacility[]>([]);
   const [selectedFacilityId, setSelectedFacilityId] = useState<string>('fac-dist-hosp-01');
   const [referrals, setReferrals] = useState<ReferralRecord[]>([]);
+  const [eventsMap, setEventsMap] = useState<Record<string, ReferralEventRecord[]>>({});
+  const [slaConfigs, setSlaConfigs] = useState<ReferralSlaConfig[]>([]);
+  const [escalations, setEscalations] = useState<ReferralEscalationRecord[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [isSweeping, setIsSweeping] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'emergency' | 'info'; message: string } | null>(null);
 
   // Active Queue Tab
   const [activeQueue, setActiveQueue] = useState<
-    'all' | 'help_requested' | 'hospital_acknowledged' | 'patient_contacted' | 'arrival_recorded' | 'care_status_updated' | 'closed'
+    'all' | 'help_requested' | 'hospital_acknowledged' | 'patient_contacted' | 'arrival_recorded' | 'care_status_updated' | 'closed' | 'overdue_escalated'
   >('all');
 
   // Modals state
@@ -63,6 +83,11 @@ export function HospitalDashboard() {
     | { type: 'history'; referral: ReferralRecord; events: ReferralEventRecord[] }
     | null
   >(null);
+
+  // SLA and Escalation Modals
+  const [escalatingItem, setEscalatingItem] = useState<{ referral: ReferralRecord; sla: SlaCalculationResult } | null>(null);
+  const [resolvingEscalation, setResolvingEscalation] = useState<ReferralEscalationRecord | null>(null);
+  const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
 
   // Modal form states
   const [modalLoading, setModalLoading] = useState(false);
@@ -85,10 +110,26 @@ export function HospitalDashboard() {
   const loadInitialData = async () => {
     setLoading(true);
     try {
-      const facs = await getAuthorizedFacilities();
+      const [facs, refs, configs, escs] = await Promise.all([
+        getAuthorizedFacilities(),
+        getFacilityReferrals(selectedFacilityId),
+        getSlaConfigs(selectedFacilityId),
+        getFacilityEscalations(selectedFacilityId),
+      ]);
       setFacilities(facs);
-      const refs = await getFacilityReferrals(selectedFacilityId);
       setReferrals(refs);
+      setSlaConfigs(configs);
+      setEscalations(escs);
+
+      // Load events for all open referrals
+      const eventsObj: Record<string, ReferralEventRecord[]> = {};
+      await Promise.all(
+        refs.map(async (r) => {
+          const evts = await getReferralEvents(r.id);
+          eventsObj[r.id] = evts;
+        })
+      );
+      setEventsMap(eventsObj);
     } finally {
       setLoading(false);
     }
@@ -97,8 +138,21 @@ export function HospitalDashboard() {
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      const refs = await getFacilityReferrals(selectedFacilityId);
+      const [refs, escs] = await Promise.all([
+        getFacilityReferrals(selectedFacilityId),
+        getFacilityEscalations(selectedFacilityId),
+      ]);
       setReferrals(refs);
+      setEscalations(escs);
+
+      const eventsObj: Record<string, ReferralEventRecord[]> = {};
+      await Promise.all(
+        refs.map(async (r) => {
+          const evts = await getReferralEvents(r.id);
+          eventsObj[r.id] = evts;
+        })
+      );
+      setEventsMap(eventsObj);
     } finally {
       setRefreshing(false);
     }
@@ -150,7 +204,7 @@ export function HospitalDashboard() {
         setActiveModal(null);
         handleRefresh();
       } else {
-        setFeedback({ type: 'emergency', message: res.error || 'Contact recording failed.' });
+        setFeedback({ type: 'emergency', message: res.error || 'Contact record failed.' });
       }
     } finally {
       setModalLoading(false);
@@ -164,19 +218,19 @@ export function HospitalDashboard() {
       const res = await recordArrival({
         referralId: activeModal.referral.id,
         actorId: profile?.id || 'coord-dr-priya',
-        actorName: profile?.full_name || 'Coordinator Desk',
-        actorRole: 'hospital_coordinator',
+        actorName: profile?.full_name || 'Sister Geeta (Triage)',
+        actorRole: 'triage_nurse',
         verifierRole,
         verifierName,
         notes: arrivalNotes,
       });
 
       if (res.success) {
-        setFeedback({ type: 'success', message: `Patient arrival verified by ${verifierName}.` });
+        setFeedback({ type: 'success', message: `Patient arrival verified by ${verifierName}. Admitted into triage.` });
         setActiveModal(null);
         handleRefresh();
       } else {
-        setFeedback({ type: 'emergency', message: res.error || 'Arrival recording failed.' });
+        setFeedback({ type: 'emergency', message: res.error || 'Arrival record failed.' });
       }
     } finally {
       setModalLoading(false);
@@ -190,7 +244,7 @@ export function HospitalDashboard() {
       const res = await updateCareStatus({
         referralId: activeModal.referral.id,
         actorId: profile?.id || 'coord-dr-priya',
-        actorName: profile?.full_name || 'Coordinator Desk',
+        actorName: profile?.full_name || 'Dr. Priya Nair',
         actorRole: 'hospital_coordinator',
         currentCondition: clinicalCondition,
         clinicalSummary,
@@ -237,6 +291,32 @@ export function HospitalDashboard() {
     }
   };
 
+  const handleRunSweep = async () => {
+    setIsSweeping(true);
+    try {
+      const report: EscalationSweepReport = await runEscalationSweep(
+        selectedFacilityId,
+        referrals,
+        eventsMap,
+        {
+          id: profile?.id || 'coord-dr-priya',
+          name: profile?.full_name || 'Dr. Priya Nair',
+          role: 'hospital_coordinator',
+        },
+        slaConfigs
+      );
+
+      setFeedback({
+        type: 'info',
+        message: `Escalation Sweep Complete: Scanned ${report.scannedCount} open referrals. Breached: ${report.breachedCount}, Newly escalated: ${report.newlyEscalatedCount}, Already escalated: ${report.alreadyEscalatedCount}.`,
+      });
+
+      await handleRefresh();
+    } finally {
+      setIsSweeping(false);
+    }
+  };
+
   const openHistoryModal = async (ref: ReferralRecord) => {
     const events = await getReferralEvents(ref.id);
     setActiveModal({ type: 'history', referral: ref, events });
@@ -246,6 +326,11 @@ export function HospitalDashboard() {
   const filteredReferrals = referrals.filter((r) => {
     if (activeQueue === 'all') return true;
     if (activeQueue === 'closed') return r.is_closed;
+    if (activeQueue === 'overdue_escalated') {
+      if (r.is_closed) return false;
+      const sla = calculateReferralSla(r, eventsMap[r.id] || [], slaConfigs);
+      return sla.isBreached || sla.slaStatus === 'escalated';
+    }
     return r.current_stage === activeQueue && !r.is_closed;
   });
 
@@ -296,6 +381,13 @@ export function HospitalDashboard() {
     }
   };
 
+  // Count overdue & escalations
+  const overdueCount = referrals.filter((r) => {
+    if (r.is_closed) return false;
+    const sla = calculateReferralSla(r, eventsMap[r.id] || [], slaConfigs);
+    return sla.isBreached || sla.slaStatus === 'escalated';
+  }).length;
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
       {/* Header Banner */}
@@ -323,7 +415,28 @@ export function HospitalDashboard() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            variant="emergency"
+            size="sm"
+            onClick={handleRunSweep}
+            isLoading={isSweeping}
+            leftIcon={<Search className="w-3.5 h-3.5" />}
+            className="font-bold text-xs shadow-md shadow-red-950/20"
+          >
+            Run Escalation Sweep
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setIsConfigModalOpen(true)}
+            leftIcon={<Sliders className="w-3.5 h-3.5" />}
+            className="border-white/30 text-white hover:bg-white/10 text-xs"
+          >
+            Configure SLAs
+          </Button>
+
           <Button
             variant="outline"
             size="sm"
@@ -332,7 +445,7 @@ export function HospitalDashboard() {
             leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
             className="border-white/30 text-white hover:bg-white/10 text-xs"
           >
-            Refresh Queue
+            Refresh
           </Button>
 
           <Button
@@ -356,7 +469,7 @@ export function HospitalDashboard() {
         <select
           value={selectedFacilityId}
           onChange={(e) => setSelectedFacilityId(e.target.value)}
-          className="px-3 py-1.5 rounded-xl border border-brand-lavender-light bg-brand-lavender/30 text-xs text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/40 font-medium"
+          className="px-3 py-1.5 rounded-xl border border-brand-lavender-light bg-brand-lavender/30 text-xs text-brand-text focus:outline-hidden font-medium"
         >
           {facilities.map((fac) => (
             <option key={fac.id} value={fac.id}>
@@ -397,14 +510,14 @@ export function HospitalDashboard() {
         </Card>
 
         <Card className="p-4 bg-white border-brand-lavender-light space-y-1">
-          <span className="text-[11px] font-bold uppercase text-purple-600 block flex items-center justify-between">
-            <span>Admitted / In Triage</span>
-            <Stethoscope className="w-3.5 h-3.5 text-purple-600" />
+          <span className="text-[11px] font-bold uppercase text-red-700 block flex items-center justify-between">
+            <span>Overdue & Stalled</span>
+            <AlertTriangle className="w-3.5 h-3.5 text-red-700" />
           </span>
-          <div className="text-2xl font-black text-purple-700">
-            {referrals.filter((r) => r.current_stage === 'arrival_recorded' || r.current_stage === 'care_status_updated').length}
+          <div className="text-2xl font-black text-red-800">
+            {overdueCount}
           </div>
-          <span className="text-[10px] text-gray-500">Stages 4 & 5: Physical evaluation</span>
+          <span className="text-[10px] text-red-600 font-medium">SLA Breached / Escalated</span>
         </Card>
 
         <Card className="p-4 bg-white border-brand-lavender-light space-y-1">
@@ -433,6 +546,21 @@ export function HospitalDashboard() {
         </button>
 
         <button
+          onClick={() => setActiveQueue('overdue_escalated')}
+          className={`px-3.5 py-2 rounded-xl transition-all shrink-0 flex items-center gap-1.5 ${
+            activeQueue === 'overdue_escalated'
+              ? 'bg-red-700 text-white shadow-xs'
+              : 'bg-white border border-red-200 text-red-800 hover:bg-red-50'
+          }`}
+        >
+          <AlertTriangle className="w-3.5 h-3.5" />
+          <span>Overdue & Escalations</span>
+          <span className="px-1.5 py-0.2 rounded-full bg-red-100 text-red-900 text-[10px]">
+            {overdueCount}
+          </span>
+        </button>
+
+        <button
           onClick={() => setActiveQueue('help_requested')}
           className={`px-3.5 py-2 rounded-xl transition-all shrink-0 flex items-center gap-1.5 ${
             activeQueue === 'help_requested'
@@ -454,7 +582,7 @@ export function HospitalDashboard() {
               : 'bg-white border border-brand-lavender-light text-brand-muted hover:text-brand-text'
           }`}
         >
-          2. Contact Pending
+          2. Hospital Acked
         </button>
 
         <button
@@ -465,7 +593,7 @@ export function HospitalDashboard() {
               : 'bg-white border border-brand-lavender-light text-brand-muted hover:text-brand-text'
           }`}
         >
-          3. Arrival Pending
+          3. En Route
         </button>
 
         <button
@@ -476,7 +604,7 @@ export function HospitalDashboard() {
               : 'bg-white border border-brand-lavender-light text-brand-muted hover:text-brand-text'
           }`}
         >
-          4. Care Status Pending
+          4. Arrived at Gate
         </button>
 
         <button
@@ -487,15 +615,15 @@ export function HospitalDashboard() {
               : 'bg-white border border-brand-lavender-light text-brand-muted hover:text-brand-text'
           }`}
         >
-          5. Follow-up Pending
+          5. Under Care
         </button>
 
         <button
           onClick={() => setActiveQueue('closed')}
           className={`px-3.5 py-2 rounded-xl transition-all shrink-0 ${
             activeQueue === 'closed'
-              ? 'bg-emerald-600 text-white shadow-xs'
-              : 'bg-white border border-brand-lavender-light text-emerald-700 hover:bg-emerald-50'
+              ? 'bg-emerald-700 text-white shadow-xs'
+              : 'bg-white border border-brand-lavender-light text-brand-muted hover:text-brand-text'
           }`}
         >
           6. Closed & Verified
@@ -518,14 +646,26 @@ export function HospitalDashboard() {
       ) : (
         <div className="space-y-4">
           {filteredReferrals.map((ref) => {
-            const elapsedMins = Math.round((Date.now() - new Date(ref.created_at).getTime()) / 60000);
+            const sla = calculateReferralSla(ref, eventsMap[ref.id] || [], slaConfigs);
+            const matchingEscalation = escalations.find(
+              (e) => e.referral_id === ref.id && !e.is_resolved
+            );
+
             return (
               <Card
                 key={ref.id}
-                className="p-5 border border-purple-100 hover:shadow-md transition-shadow bg-white space-y-4"
+                className={`p-5 border transition-shadow bg-white space-y-4 ${
+                  sla.slaStatus === 'escalated'
+                    ? 'border-red-400 ring-2 ring-red-500/20 shadow-md'
+                    : sla.isBreached
+                    ? 'border-red-300 bg-red-50/10'
+                    : sla.isWarning
+                    ? 'border-amber-300'
+                    : 'border-purple-100 hover:shadow-md'
+                }`}
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs font-bold text-brand-deep">
                         #{ref.id.slice(0, 10)}
@@ -538,10 +678,29 @@ export function HospitalDashboard() {
                       >
                         {ref.triage_priority} Triage
                       </Badge>
-                      <span className="text-xs text-gray-400 flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        Elapsed: {elapsedMins}m
-                      </span>
+
+                      {/* SLA Status Pill */}
+                      {sla.slaStatus === 'escalated' ? (
+                        <Badge variant="emergency" size="sm" className="flex items-center gap-1 font-bold animate-pulse">
+                          <AlertTriangle className="w-3 h-3 text-amber-300" />
+                          SUPERVISOR ESCALATION ACTIVE
+                        </Badge>
+                      ) : sla.isBreached ? (
+                        <Badge variant="emergency" size="sm" className="flex items-center gap-1 font-bold">
+                          <AlertOctagon className="w-3 h-3" />
+                          OVERDUE (+{(sla.elapsedMinutes - sla.targetSlaMinutes).toFixed(0)}m) &bull; BREACHED
+                        </Badge>
+                      ) : sla.isWarning ? (
+                        <Badge variant="warning" size="sm" className="flex items-center gap-1 font-bold">
+                          <Clock className="w-3 h-3" />
+                          APPROACHING SLA ({sla.remainingMinutes}m left)
+                        </Badge>
+                      ) : (
+                        <Badge variant="neutral" size="sm" className="flex items-center gap-1 text-[11px] text-brand-muted">
+                          <Clock className="w-3 h-3 text-brand-primary" />
+                          SLA {sla.elapsedMinutes}m / {sla.targetSlaMinutes}m
+                        </Badge>
+                      )}
                     </div>
 
                     <h3 className="text-base font-bold text-gray-900">
@@ -551,9 +710,19 @@ export function HospitalDashboard() {
                       <AlertOctagon className="w-3.5 h-3.5 text-red-600 shrink-0" />
                       {ref.urgency_reason}
                     </p>
+
+                    <div className="flex items-center gap-3 text-[11px] text-brand-muted pt-0.5">
+                      <span>
+                        <strong>Responsible:</strong> {sla.responsibleRole}
+                      </span>
+                      <span>&bull;</span>
+                      <span>
+                        Stage Elapsed: <strong>{sla.elapsedMinutes} mins</strong>
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
                     <Button
                       variant="outline"
                       size="sm"
@@ -563,6 +732,29 @@ export function HospitalDashboard() {
                     >
                       Audit Trail
                     </Button>
+
+                    {/* Escalation Actions */}
+                    {matchingEscalation ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setResolvingEscalation(matchingEscalation)}
+                        leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
+                        className="text-xs border-emerald-300 text-emerald-800 hover:bg-emerald-50 font-bold"
+                      >
+                        Resolve Escalation
+                      </Button>
+                    ) : sla.isBreached && !ref.is_closed ? (
+                      <Button
+                        variant="emergency"
+                        size="sm"
+                        onClick={() => setEscalatingItem({ referral: ref, sla })}
+                        leftIcon={<AlertTriangle className="w-3.5 h-3.5" />}
+                        className="text-xs font-bold shadow-xs"
+                      >
+                        Escalate
+                      </Button>
+                    ) : null}
 
                     {/* Stage Specific Action Triggers */}
                     {ref.current_stage === 'help_requested' && (
@@ -634,6 +826,21 @@ export function HospitalDashboard() {
                   </div>
                 </div>
 
+                {/* Active Escalation Notice Banner on Card */}
+                {matchingEscalation && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                      <span>
+                        <strong>Escalated to {matchingEscalation.escalated_to_name}:</strong> {matchingEscalation.reason}
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-red-700 font-mono shrink-0">
+                      Delivery: {matchingEscalation.delivery_status}
+                    </span>
+                  </div>
+                )}
+
                 {ref.assigned_follow_up_name && (
                   <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 flex items-center justify-between">
                     <span>
@@ -648,264 +855,272 @@ export function HospitalDashboard() {
         </div>
       )}
 
-      {/* MODAL 1: ACKNOWLEDGE REFERRAL */}
-      {activeModal && activeModal.type === 'acknowledge' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-purple-100 space-y-4">
+      {/* Stage Specific Action Modals */}
+      {/* 1. Acknowledge Receipt Modal */}
+      {activeModal?.type === 'acknowledge' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+          <Card className="max-w-md w-full bg-white p-6 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                <CheckCircle2 className="w-5 h-5 text-purple-700" />
-                Stage 2: Acknowledge Referral Receipt
+                <CheckCircle2 className="w-5 h-5 text-red-600" />
+                Stage 2: Acknowledge Incoming Referral
               </h3>
               <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-xs text-gray-600">
-              Confirm that {selectedFacility.name} has accepted incoming patient <strong>{activeModal.referral.patient_name}</strong> and reserved a bed.
+
+            <p className="text-xs text-gray-600 leading-relaxed">
+              Confirm receipt of incoming emergency transfer for <strong>{activeModal.referral.patient_name || 'Expectant Mother'}</strong>. Triage coordinator verifies bed and clinical readiness.
             </p>
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="font-semibold text-gray-700 block mb-1">Triage Bay Assignment</label>
-                <input
-                  type="text"
-                  value={bayAssignment}
-                  onChange={(e) => setBayAssignment(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-400"
-                />
-              </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700">Triage Bay / Room Allocation:</label>
+              <input
+                type="text"
+                value={bayAssignment}
+                onChange={(e) => setBayAssignment(e.target.value)}
+                className="w-full text-xs rounded-xl border border-gray-300 p-2.5 focus:outline-hidden text-brand-text"
+              />
             </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <Button variant="ghost" size="sm" onClick={() => setActiveModal(null)}>Cancel</Button>
-              <Button variant="primary" size="sm" isLoading={modalLoading} onClick={handleAcknowledgeSubmit}>
-                Confirm Acknowledgement
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t">
+              <Button variant="outline" size="sm" onClick={() => setActiveModal(null)}>Cancel</Button>
+              <Button variant="emergency" size="sm" isLoading={modalLoading} onClick={handleAcknowledgeSubmit} className="font-bold">
+                Confirm & Alert Triage Team
               </Button>
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
-      {/* MODAL 2: RECORD CONTACT */}
-      {activeModal && activeModal.type === 'contact' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-purple-100 space-y-4">
+      {/* 2. Patient Contact Modal */}
+      {activeModal?.type === 'contact' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+          <Card className="max-w-md w-full bg-white p-6 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                 <PhoneCall className="w-5 h-5 text-purple-700" />
-                Stage 3: Record Patient Contact
+                Stage 3: Record In-Transit Patient Contact
               </h3>
               <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="font-semibold text-gray-700 block mb-1">Contact Attempt Outcome</label>
-                <select
-                  value={contactOutcome}
-                  onChange={(e) => setContactOutcome(e.target.value as any)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-400"
-                >
-                  <option value="contact_successful">Contact Successful (Spoke with Family/Driver)</option>
-                  <option value="in_transit">Confirmed In-Transit with ETA</option>
-                  <option value="contacted_via_asha">Contacted via Designated ASHA Escort</option>
-                  <option value="phone_unreachable">Phone Unreachable / Network Busy</option>
-                </select>
-              </div>
-              <div>
-                <label className="font-semibold text-gray-700 block mb-1">Notes / Reported Patient Status</label>
-                <textarea
-                  rows={3}
-                  value={contactNotes}
-                  onChange={(e) => setContactNotes(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-400"
-                />
-              </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-gray-700">Contact Outcome:</label>
+              <select
+                value={contactOutcome}
+                onChange={(e) => setContactOutcome(e.target.value as any)}
+                className="w-full text-xs rounded-xl border border-gray-300 p-2.5 focus:outline-hidden text-brand-text"
+              >
+                <option value="contact_successful">Contact Successful — Patient en route</option>
+                <option value="in_transit">Contacted Ambulance Paramedic</option>
+                <option value="contacted_via_asha">Contacted Accompanying ASHA Worker</option>
+                <option value="phone_unreachable">Phone Ringing / Unreachable</option>
+              </select>
             </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <Button variant="ghost" size="sm" onClick={() => setActiveModal(null)}>Cancel</Button>
-              <Button variant="primary" size="sm" isLoading={modalLoading} onClick={handleContactSubmit}>
-                Save Contact Event
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700">Clinical / Transit Notes & ETA:</label>
+              <input
+                type="text"
+                value={contactNotes}
+                onChange={(e) => setContactNotes(e.target.value)}
+                className="w-full text-xs rounded-xl border border-gray-300 p-2.5 focus:outline-hidden text-brand-text"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t">
+              <Button variant="outline" size="sm" onClick={() => setActiveModal(null)}>Cancel</Button>
+              <Button variant="primary" size="sm" isLoading={modalLoading} onClick={handleContactSubmit} className="bg-purple-700 hover:bg-purple-800">
+                Record Contact
               </Button>
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
-      {/* MODAL 3: RECORD ARRIVAL */}
-      {activeModal && activeModal.type === 'arrival' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-purple-100 space-y-4">
+      {/* 3. Arrival Recording Modal */}
+      {activeModal?.type === 'arrival' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+          <Card className="max-w-md w-full bg-white p-6 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                 <UserCheck className="w-5 h-5 text-purple-700" />
-                Stage 4: Record Physical Arrival
+                Stage 4: Record Physical Patient Arrival
               </h3>
               <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="font-semibold text-gray-700 block mb-1">Verifying Personnel Role</label>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-gray-700">Verifier Role:</label>
                 <select
                   value={verifierRole}
                   onChange={(e) => setVerifierRole(e.target.value as any)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-400"
+                  className="w-full text-xs rounded-xl border border-gray-300 p-2 focus:outline-hidden text-brand-text"
                 >
                   <option value="triage_nurse">Triage Nurse</option>
-                  <option value="asha_escort">Accompanying ASHA Escort</option>
-                  <option value="ambulance_paramedic">Ambulance Paramedic / EMT</option>
-                  <option value="security_gate">Emergency Gate Security</option>
+                  <option value="asha_escort">ASHA Escort</option>
+                  <option value="ambulance_paramedic">Paramedic</option>
+                  <option value="security_gate">Gate Security</option>
                 </select>
               </div>
-              <div>
-                <label className="font-semibold text-gray-700 block mb-1">Verifier Name</label>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-gray-700">Verifier Full Name:</label>
                 <input
                   type="text"
                   value={verifierName}
                   onChange={(e) => setVerifierName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-400"
-                />
-              </div>
-              <div>
-                <label className="font-semibold text-gray-700 block mb-1">Arrival Observations</label>
-                <input
-                  type="text"
-                  value={arrivalNotes}
-                  onChange={(e) => setArrivalNotes(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-400"
+                  className="w-full text-xs rounded-xl border border-gray-300 p-2 focus:outline-hidden text-brand-text"
                 />
               </div>
             </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <Button variant="ghost" size="sm" onClick={() => setActiveModal(null)}>Cancel</Button>
-              <Button variant="primary" size="sm" isLoading={modalLoading} onClick={handleArrivalSubmit}>
-                Confirm Patient Entry
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700">Admission Notes & Immediate Bay Transfer:</label>
+              <input
+                type="text"
+                value={arrivalNotes}
+                onChange={(e) => setArrivalNotes(e.target.value)}
+                className="w-full text-xs rounded-xl border border-gray-300 p-2.5 focus:outline-hidden text-brand-text"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t">
+              <Button variant="outline" size="sm" onClick={() => setActiveModal(null)}>Cancel</Button>
+              <Button variant="primary" size="sm" isLoading={modalLoading} onClick={handleArrivalSubmit} className="bg-purple-700 hover:bg-purple-800">
+                Confirm Physical Arrival
               </Button>
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
-      {/* MODAL 4: CARE STATUS */}
-      {activeModal && activeModal.type === 'care_status' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-purple-100 space-y-4">
+      {/* 4. Care Status Update Modal */}
+      {activeModal?.type === 'care_status' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+          <Card className="max-w-md w-full bg-white p-6 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                <Stethoscope className="w-5 h-5 text-purple-700" />
+                <Stethoscope className="w-5 h-5 text-indigo-700" />
                 Stage 5: Update Clinical Care Status
               </h3>
               <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="font-semibold text-gray-700 block mb-1">Clinical Placement Condition</label>
-                <select
-                  value={clinicalCondition}
-                  onChange={(e) => setClinicalCondition(e.target.value as any)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-400"
-                >
-                  <option value="under_observation">Under Emergency Observation</option>
-                  <option value="admitted_to_labor_ward">Admitted to Labor Ward</option>
-                  <option value="emergency_c_section">Emergency Cesarean Section Underway</option>
-                  <option value="transferred_to_icu">Transferred to Intensive Care (ICU/HDU)</option>
-                  <option value="stabilized">Vitals Stabilized & Resting</option>
-                </select>
-              </div>
-              <div>
-                <label className="font-semibold text-gray-700 block mb-1">Clinical Summary / Interventions</label>
-                <textarea
-                  rows={3}
-                  value={clinicalSummary}
-                  onChange={(e) => setClinicalSummary(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-400"
-                />
-              </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700">Current Condition / Admission Ward:</label>
+              <select
+                value={clinicalCondition}
+                onChange={(e) => setClinicalCondition(e.target.value as any)}
+                className="w-full text-xs rounded-xl border border-gray-300 p-2.5 focus:outline-hidden text-brand-text"
+              >
+                <option value="under_observation">Under Observation (HDU Labor Ward)</option>
+                <option value="admitted_to_labor_ward">Admitted to Active Labor Ward</option>
+                <option value="emergency_c_section">Prepared for Emergency C-Section</option>
+                <option value="stabilized">Vitals Stabilized / Routine Monitoring</option>
+                <option value="transferred_to_icu">Transferred to Obstetric ICU</option>
+              </select>
             </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <Button variant="ghost" size="sm" onClick={() => setActiveModal(null)}>Cancel</Button>
-              <Button variant="primary" size="sm" isLoading={modalLoading} onClick={handleCareStatusSubmit}>
-                Save Care Update
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700">Clinical Evaluation Summary & Vitals:</label>
+              <textarea
+                value={clinicalSummary}
+                onChange={(e) => setClinicalSummary(e.target.value)}
+                rows={3}
+                className="w-full text-xs rounded-xl border border-gray-300 p-2.5 focus:outline-hidden text-brand-text"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t">
+              <Button variant="outline" size="sm" onClick={() => setActiveModal(null)}>Cancel</Button>
+              <Button variant="primary" size="sm" isLoading={modalLoading} onClick={handleCareStatusSubmit} className="bg-indigo-700 hover:bg-indigo-800">
+                Update Care Record
               </Button>
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
-      {/* MODAL 5: ASSIGN FOLLOW-UP (CLOSE LOOP) */}
-      {activeModal && activeModal.type === 'follow_up' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-emerald-200 space-y-4">
+      {/* 5. Follow-up Assignment Modal */}
+      {activeModal?.type === 'follow_up' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+          <Card className="max-w-md w-full bg-white p-6 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="text-base font-bold text-emerald-950 flex items-center gap-2">
+              <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                 <CalendarCheck className="w-5 h-5 text-emerald-600" />
-                Stage 6: Assign Named Follow-up & Close Loop
+                Stage 6: Mandatory Follow-up Assignment
               </h3>
               <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-xs text-gray-600">
-              <strong>Clinical Governance Rule:</strong> A referral cannot end as an alert. You must assign a named responsible owner and specific follow-up actions before this referral can close.
-            </p>
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="font-semibold text-gray-700 block mb-1">Named Responsible Owner *</label>
-                <input
-                  type="text"
-                  value={followUpOwner}
-                  onChange={(e) => setFollowUpOwner(e.target.value)}
-                  placeholder="e.g. ASHA Sunita Devi & Dr. M. K. Kulkarni"
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-400"
-                />
-              </div>
-              <div>
-                <label className="font-semibold text-gray-700 block mb-1">Required Next Action *</label>
-                <textarea
-                  rows={2}
-                  value={requiredAction}
-                  onChange={(e) => setRequiredAction(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-400"
-                />
-              </div>
-              <div>
-                <label className="font-semibold text-gray-700 block mb-1">Follow-up Due Date *</label>
-                <input
-                  type="date"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-400"
-                />
-              </div>
+
+            <div className="p-3 rounded-xl bg-purple-50 text-xs text-purple-950 border border-purple-200">
+              <strong>Closed Loop Rule Enforced:</strong> A referral cannot be closed without a named follow-up owner and scheduled clinical action.
             </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <Button variant="ghost" size="sm" onClick={() => setActiveModal(null)}>Cancel</Button>
-              <Button
-                variant="primary"
-                size="sm"
-                isLoading={modalLoading}
-                onClick={handleFollowUpSubmit}
-                className="bg-emerald-700 hover:bg-emerald-800 font-bold"
-              >
-                Close Referral Loop
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700">Named Follow-up Responsible Person(s):</label>
+              <input
+                type="text"
+                value={followUpOwner}
+                onChange={(e) => setFollowUpOwner(e.target.value)}
+                placeholder="e.g. Sunita Devi (ASHA) & Dr. Rao (PHC)"
+                className="w-full text-xs rounded-xl border border-gray-300 p-2.5 focus:outline-hidden text-brand-text"
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700">Required Post-Discharge Action:</label>
+              <textarea
+                value={requiredAction}
+                onChange={(e) => setRequiredAction(e.target.value)}
+                rows={2}
+                className="w-full text-xs rounded-xl border border-gray-300 p-2.5 focus:outline-hidden text-brand-text"
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700">Follow-up Due Date:</label>
+              <input
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="w-full text-xs rounded-xl border border-gray-300 p-2.5 focus:outline-hidden text-brand-text"
+                required
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t">
+              <Button variant="outline" size="sm" onClick={() => setActiveModal(null)}>Cancel</Button>
+              <Button variant="primary" size="sm" isLoading={modalLoading} onClick={handleFollowUpSubmit} className="bg-emerald-700 hover:bg-emerald-800 font-bold">
+                Lock Follow-up & Close Referral
               </Button>
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
-      {/* MODAL 6: AUDIT TRAIL */}
-      {activeModal && activeModal.type === 'history' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-purple-100 space-y-4 max-h-[85vh] overflow-y-auto">
+      {/* 6. History / Audit Log Modal */}
+      {activeModal?.type === 'history' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+          <Card className="max-w-xl w-full bg-white p-6 space-y-4 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                <FileText className="w-5 h-5 text-purple-700" />
-                Referral Audit Trail (#{activeModal.referral.id.slice(0, 10)})
+                <History className="w-5 h-5 text-brand-primary" />
+                Referral Audit Trail #{activeModal.referral.id.slice(0, 10)}
               </h3>
               <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600">
                 <X className="w-5 h-5" />
@@ -914,25 +1129,77 @@ export function HospitalDashboard() {
 
             <div className="space-y-3">
               {activeModal.events.map((evt, idx) => (
-                <div key={idx} className="p-3.5 rounded-xl bg-purple-50/50 border border-purple-100 space-y-1 text-xs">
+                <div key={idx} className="p-3 rounded-xl bg-purple-50/50 border border-purple-100 space-y-1 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-brand-deep capitalize">{evt.stage.replace(/_/g, ' ')}</span>
-                    <span className="text-[10px] text-gray-400">{new Date(evt.created_at).toLocaleTimeString()}</span>
+                    <span className="font-bold text-brand-deep uppercase text-[11px]">
+                      {evt.stage.replace('_', ' ')}
+                    </span>
+                    <span className="text-gray-400 text-[10px] font-mono">
+                      {new Date(evt.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
                   </div>
-                  <p className="text-gray-700">{evt.notes}</p>
-                  <div className="text-[10px] text-gray-500 font-medium">
-                    Actor: {evt.actor_name} ({evt.actor_role})
+                  <div className="text-gray-600">
+                    <strong>Actor:</strong> {evt.actor_name} ({evt.actor_role})
                   </div>
+                  <p className="text-gray-800 italic text-[11px]">&ldquo;{evt.notes}&rdquo;</p>
                 </div>
               ))}
             </div>
 
-            <div className="flex justify-end pt-2">
-              <Button variant="outline" size="sm" onClick={() => setActiveModal(null)}>Close</Button>
+            <div className="flex justify-end pt-2 border-t">
+              <Button variant="primary" size="sm" onClick={() => setActiveModal(null)}>
+                Close Trail
+              </Button>
             </div>
-          </div>
+          </Card>
         </div>
       )}
+
+      {/* Phase 7 Modals */}
+      {escalatingItem && (
+        <EscalationModal
+          referral={escalatingItem.referral}
+          sla={escalatingItem.sla}
+          isOpen={Boolean(escalatingItem)}
+          actorId={profile?.id || 'coord-dr-priya'}
+          actorName={profile?.full_name || 'Dr. Priya Nair'}
+          actorRole="hospital_coordinator"
+          onClose={() => setEscalatingItem(null)}
+          onEscalated={() => {
+            setFeedback({
+              type: 'emergency',
+              message: `Escalation triggered for referral #${escalatingItem.referral.id.slice(0, 8)}. District supervisor alerted.`,
+            });
+            handleRefresh();
+          }}
+        />
+      )}
+
+      {resolvingEscalation && (
+        <ResolveEscalationModal
+          escalation={resolvingEscalation}
+          isOpen={Boolean(resolvingEscalation)}
+          resolverId={profile?.id || 'coord-dr-priya'}
+          resolverName={profile?.full_name || 'Dr. Priya Nair'}
+          resolverRole="hospital_coordinator"
+          onClose={() => setResolvingEscalation(null)}
+          onResolved={() => {
+            setFeedback({
+              type: 'success',
+              message: `Escalation #${resolvingEscalation.id.slice(0, 8)} successfully resolved. Resolution notes logged.`,
+            });
+            handleRefresh();
+          }}
+        />
+      )}
+
+      <SlaConfigModal
+        isOpen={isConfigModalOpen}
+        onClose={() => setIsConfigModalOpen(false)}
+        onConfigUpdated={() => {
+          getSlaConfigs(selectedFacilityId).then((cfgs) => setSlaConfigs(cfgs));
+        }}
+      />
     </div>
   );
 }

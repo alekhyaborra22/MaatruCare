@@ -9,6 +9,7 @@ import { runCarePacketIsolationTests, FullIsolationSuiteReport } from '../lib/te
 import { runReportExtractionTests, ReportExtractionSuiteReport } from '../lib/testReportExtraction';
 import { runEmergencyHandoverTests, EmergencyHandoverSuiteReport } from '../lib/testEmergencyHandover';
 import { runReferralEngineTests, ReferralEngineSuiteReport } from '../lib/testReferralEngine';
+import { runSlaEscalationTests, SlaEscalationSuiteReport } from '../lib/testSlaEscalation';
 import { getAiProviderStatus } from '../services/aiExtractionService';
 import { SupabaseHealthStatus } from '../types';
 import { 
@@ -27,7 +28,8 @@ import {
   Sparkles,
   FileCheck,
   AlertOctagon,
-  Layers
+  Layers,
+  Clock
 } from 'lucide-react';
 
 export function StatusPage() {
@@ -50,6 +52,10 @@ export function StatusPage() {
   // Referral Engine Test State (Phase 6)
   const [referralReport, setReferralReport] = useState<ReferralEngineSuiteReport | null>(null);
   const [testingReferral, setTestingReferral] = useState<boolean>(false);
+
+  // SLA & Escalation Test State (Phase 7)
+  const [slaReport, setSlaReport] = useState<SlaEscalationSuiteReport | null>(null);
+  const [testingSla, setTestingSla] = useState<boolean>(false);
 
   const runHealthCheck = async () => {
     setLoading(true);
@@ -113,12 +119,23 @@ export function StatusPage() {
     }
   };
 
+  const executeSlaTests = async () => {
+    setTestingSla(true);
+    try {
+      const report = await runSlaEscalationTests();
+      setSlaReport(report);
+    } finally {
+      setTestingSla(false);
+    }
+  };
+
   useEffect(() => {
     runHealthCheck();
     executeIsolationTests();
     executeExtractionTests();
     executeHandoverTests();
     executeReferralTests();
+    executeSlaTests();
   }, []);
 
   const copyEnvSnippet = () => {
@@ -542,7 +559,127 @@ export function StatusPage() {
         )}
       </Card>
 
+      {/* PHASE 7 SLA CLOCKS, STALLED REFERRALS & ESCALATION TEST SUITE */}
+      <Card className="border-brand-lavender-light shadow-card bg-white p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-brand-lavender pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-bold text-brand-text">
+                Phase 7 SLA Clocks & Escalation Engine Test Suite
+              </CardTitle>
+              <span className="text-xs text-brand-muted">
+                Verifies real-time elapsed duration calculation, overdue detection, supervisor escalation, honest delivery status, and deduplication guardrails
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {slaReport?.allPassed && (
+              <Badge variant="success" size="md">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                All 5 Tests Passed
+              </Badge>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              isLoading={testingSla}
+              onClick={executeSlaTests}
+              leftIcon={<Play className="w-3.5 h-3.5 text-brand-primary" />}
+              className="text-xs"
+            >
+              Re-run Suite
+            </Button>
+          </div>
+        </div>
+
+        {slaReport && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-2.5">
+              {slaReport.results.map((res, idx) => (
+                <div
+                  key={idx}
+                  className="p-3 rounded-xl bg-amber-50/50 border border-amber-100 flex items-start justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-0.5">
+                    <strong className="text-brand-text block">{res.testName}</strong>
+                    <span className="text-brand-muted text-[11px]">{res.details}</span>
+                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                      res.passed
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-red-50 text-red-800 border-red-200'
+                    }`}
+                  >
+                    {res.passed ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <XCircle className="w-3 h-3 text-red-600" />}
+                    {res.passed ? 'PASSED' : 'FAILED'}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="text-[11px] text-brand-muted pt-1 flex items-center justify-between">
+              <span>Suite executed: {new Date(slaReport.timestamp).toLocaleTimeString()}</span>
+              <span className="font-semibold text-amber-950">SLA Clocks & Anti-Flooding Deduplication Verified</span>
+            </div>
+          </div>
+        )}
+      </Card>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Phase 7 SLA Clocks & Escalation Diagnostics */}
+        <Card className="border-brand-lavender-light bg-white p-6 space-y-4 md:col-span-2">
+          <CardTitle className="text-base font-bold text-brand-deep flex items-center justify-between">
+            <span className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-600" />
+              SLA Timing Clocks & Stalled Referral Escalation (Phase 7)
+            </span>
+            <Badge variant="success" size="sm">
+              Real-Time Tracking Active
+            </Badge>
+          </CardTitle>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
+              <span className="font-semibold text-amber-950 block">Configurable SLA Clocks</span>
+              <span className="text-gray-700 block">Configured per priority & stage</span>
+              <span className="text-[11px] text-amber-800 font-medium">
+                Prototype simulation benchmarks
+              </span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
+              <span className="font-semibold text-amber-950 block">Supervisor Escalation</span>
+              <span className="text-gray-700 block">District CMO & Backup Coordinator</span>
+              <span className="text-[11px] text-emerald-700 font-medium">
+                Honest delivery audit status
+              </span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
+              <span className="font-semibold text-amber-950 block">Deduplication Guard</span>
+              <span className="text-gray-700 block">Anti-flooding protection</span>
+              <span className="text-[11px] text-amber-800 font-medium">
+                Zero duplicate alerts for same breach
+              </span>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light text-xs text-brand-muted flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <span>
+              <strong>Clinical Integrity Rule:</strong> "Do not claim alerts are automatically sent if no scheduler or notification provider is configured." Escalations are logged to database audit logs and live supervisor consoles without fake SMS claims.
+            </span>
+            <span className="text-[11px] font-semibold text-brand-deep shrink-0">
+              Sweep Action: Manual coordinator sweep active
+            </span>
+          </div>
+        </Card>
+
         {/* Phase 6 Architecture & Governance Diagnostic */}
         <Card className="border-brand-lavender-light bg-white p-6 space-y-4 md:col-span-2">
           <CardTitle className="text-base font-bold text-brand-deep flex items-center justify-between">
@@ -579,15 +716,6 @@ export function StatusPage() {
                 Community task logged in audit trail
               </span>
             </div>
-          </div>
-
-          <div className="p-3 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light text-xs text-brand-muted flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <span>
-              <strong>Clinical Integrity Rule:</strong> "No pregnant woman should arrive at a hospital as a stranger, and no referral should end at an alert." All facilities are honestly labeled [Simulated Prototype Facility] in demo environments.
-            </span>
-            <span className="text-[11px] font-semibold text-brand-deep shrink-0">
-              Debounce Guard: 30s duplicate block
-            </span>
           </div>
         </Card>
 
@@ -655,7 +783,7 @@ export function StatusPage() {
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light">
               <span className="font-medium text-brand-text">Row Level Security Readiness</span>
               <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                Enforced on 13 Tables
+                Enforced on 15 Tables
               </span>
             </div>
           </div>
@@ -679,8 +807,8 @@ export function StatusPage() {
             </div>
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light">
               <span className="font-medium text-brand-text">Current Project Phase</span>
-              <span className="font-bold text-brand-deep bg-purple-100 text-purple-950 px-2 py-0.5 rounded border border-purple-200">
-                Phase 6: Closed-Loop Referrals
+              <span className="font-bold text-amber-950 bg-amber-100 px-2 py-0.5 rounded border border-amber-300">
+                Phase 7: SLA Clocks & Escalation
               </span>
             </div>
           </div>

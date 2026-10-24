@@ -290,6 +290,8 @@ export interface ReferralRecord {
   updated_at: string;
   patient_name?: string;
   facility_name?: string;
+  sla_status?: SlaStatus;
+  last_escalated_at?: string | null;
 }
 
 export interface ReferralEventRecord {
@@ -314,6 +316,72 @@ export interface FollowUpTaskRecord {
   status: 'pending' | 'in_progress' | 'completed';
   completed_at?: string | null;
   created_at: string;
+}
+
+// Phase 7: SLA Clocks & Escalation Engine Types
+export type SlaStatus = 'normal' | 'warning' | 'breached' | 'escalated';
+
+export type EscalationDeliveryStatus =
+  | 'delivered'
+  | 'pending_delivery'
+  | 'logged_without_external_gateway';
+
+export interface ReferralSlaConfig {
+  id: string;
+  facility_id?: string | null;
+  triage_priority: TriagePriority;
+  stage: ReferralStageKey;
+  threshold_minutes: number;
+  warning_threshold_minutes: number;
+  is_demo_config: boolean;
+  description?: string;
+  updated_at: string;
+}
+
+export interface ReferralEscalationRecord {
+  id: string;
+  referral_id: string;
+  facility_id: string;
+  stage: ReferralStageKey;
+  elapsed_minutes: number;
+  breached_sla_minutes: number;
+  triage_priority: TriagePriority;
+  reason: string;
+  escalated_to_role: string;
+  escalated_to_name: string;
+  escalated_to_phone?: string;
+  delivery_status: EscalationDeliveryStatus;
+  delivery_notes: string;
+  is_resolved: boolean;
+  resolved_by_id?: string | null;
+  resolved_by_name?: string | null;
+  resolved_at?: string | null;
+  resolution_notes?: string | null;
+  created_at: string;
+  created_by: string;
+}
+
+export interface SlaCalculationResult {
+  referralId: string;
+  currentStage: ReferralStageKey;
+  stageStartedAt: string;
+  elapsedMinutes: number;
+  targetSlaMinutes: number;
+  warningMinutes: number;
+  remainingMinutes: number;
+  isWarning: boolean;
+  isBreached: boolean;
+  responsibleRole: string;
+  slaStatus: SlaStatus;
+}
+
+export interface EscalationSweepReport {
+  facilityId: string;
+  scannedCount: number;
+  breachedCount: number;
+  newlyEscalatedCount: number;
+  alreadyEscalatedCount: number;
+  timestamp: string;
 }
 
 
