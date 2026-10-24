@@ -1,17 +1,74 @@
+import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
-import { CarePacketPreview } from '../../components/dashboard-preview/CarePacketPreview';
+import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
+import { PregnancyOverviewCard } from '../../components/care-packet/PregnancyOverviewCard';
+import { MedicalTimeline } from '../../components/care-packet/MedicalTimeline';
+import { DailyCheckinModule } from '../../components/care-packet/DailyCheckinModule';
+import { EmergencyContactsCard } from '../../components/care-packet/EmergencyContactsCard';
+import { DataProvenanceLegend } from '../../components/care-packet/DataProvenanceLegend';
 import { ReferralStageTracker } from '../../components/dashboard-preview/ReferralStageTracker';
+import { 
+  PregnancyRecord, 
+  MedicalTimelineEntry, 
+  DailyCheckin, 
+  EmergencyContact 
+} from '../../types';
+import { 
+  getPregnancyRecord, 
+  getTimelineEntries, 
+  getDailyCheckins, 
+  getEmergencyContacts 
+} from '../../services/carePacketService';
 import { 
   Heart, 
   AlertOctagon, 
-  LogOut
+  LogOut, 
+  ShieldCheck, 
+  Layers
 } from 'lucide-react';
 
 export function PatientDashboard() {
-  const { profile, signOut } = useAuth();
+  const { user, profile, signOut } = useAuth();
+
+  // Active patient ID (use authenticated user ID or synthetic fallback)
+  const patientId = user?.id || profile?.id || 'synthetic-patient-001';
+
+  // Care Packet States
+  const [pregnancyRecord, setPregnancyRecord] = useState<PregnancyRecord | null>(null);
+  const [timelineEntries, setTimelineEntries] = useState<MedicalTimelineEntry[]>([]);
+  const [dailyCheckins, setDailyCheckins] = useState<DailyCheckin[]>([]);
+  const [emergencyContacts, setEmergencyContacts] = useState<EmergencyContact[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Active Section Tab
+  const [activeTab, setActiveTab] = useState<'overview' | 'timeline' | 'checkin' | 'contacts' | 'referral'>('overview');
+
+  useEffect(() => {
+    async function loadPatientCarePacket() {
+      setLoading(true);
+      try {
+        const [record, timeline, checkins, contacts] = await Promise.all([
+          getPregnancyRecord(patientId),
+          getTimelineEntries(patientId),
+          getDailyCheckins(patientId),
+          getEmergencyContacts(patientId),
+        ]);
+
+        setPregnancyRecord(record);
+        setTimelineEntries(timeline);
+        setDailyCheckins(checkins);
+        setEmergencyContacts(contacts);
+      } catch (err) {
+        console.error('Error loading care packet:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadPatientCarePacket();
+  }, [patientId]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
@@ -23,10 +80,10 @@ export function PatientDashboard() {
               <Heart className="w-4 h-4 fill-white" />
             </span>
             <span className="text-xs font-bold uppercase tracking-wider text-brand-lavender-light">
-              Maternal Health Portal
+              Maternal Care Packet Portal
             </span>
             <Badge variant="success" size="sm" className="bg-emerald-500/20 text-emerald-200 border-emerald-400/30">
-              Verified Patient
+              Patient Verified
             </Badge>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
@@ -43,7 +100,7 @@ export function PatientDashboard() {
             size="md"
             leftIcon={<AlertOctagon className="w-4 h-4" />}
             className="font-bold shadow-lg shadow-red-950/20"
-            onClick={() => alert('Emergency Handover flow is scheduled for implementation in Phase 5.')}
+            onClick={() => alert('Emergency Handover generation is scheduled for implementation in Phase 5.')}
           >
             Emergency Handover
           </Button>
@@ -60,68 +117,144 @@ export function PatientDashboard() {
         </div>
       </div>
 
-      {/* Overview Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="bg-white border-brand-lavender-light shadow-card p-6 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-brand-deep">
-              Pregnancy Care Packet
-            </span>
-            <Badge variant="primary" size="sm">
-              Phase 3 Ready
-            </Badge>
-          </div>
-          <p className="text-xs text-brand-muted leading-relaxed">
-            Antenatal visits, ultrasound findings, prescriptions, and daily check-ins with verifiable data provenance.
-          </p>
-          <div className="pt-2 text-xs font-semibold text-brand-primary">
-            Connected to PostgreSQL RLS
-          </div>
-        </Card>
+      {/* Navigation Pills for Care Packet Sub-Modules */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <button
+          onClick={() => setActiveTab('overview')}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 ${
+            activeTab === 'overview'
+              ? 'bg-brand-primary text-white shadow-xs'
+              : 'bg-white border border-brand-lavender-light text-brand-muted hover:text-brand-text hover:bg-brand-lavender/40'
+          }`}
+        >
+          A. Pregnancy Overview
+        </button>
 
-        <Card className="bg-white border-brand-lavender-light shadow-card p-6 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-brand-deep">
-              Emergency Handover
-            </span>
-            <Badge variant="emergency" size="sm">
-              Phase 5
-            </Badge>
-          </div>
-          <p className="text-xs text-brand-muted leading-relaxed">
-            One-touch immutable handover snapshot for ambulance paramedics and hospital triage reception.
-          </p>
-          <div className="pt-2 text-xs font-semibold text-brand-emergency">
-            Consent-Guarded Sharing
-          </div>
-        </Card>
+        <button
+          onClick={() => setActiveTab('timeline')}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
+            activeTab === 'timeline'
+              ? 'bg-brand-primary text-white shadow-xs'
+              : 'bg-white border border-brand-lavender-light text-brand-muted hover:text-brand-text hover:bg-brand-lavender/40'
+          }`}
+        >
+          <span>B. Medical Timeline</span>
+          <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-brand-lavender text-brand-deep">
+            {timelineEntries.length}
+          </span>
+        </button>
 
-        <Card className="bg-white border-brand-lavender-light shadow-card p-6 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-brand-deep">
-              Closed-Loop Referral
-            </span>
-            <Badge variant="success" size="sm">
-              Phase 6
-            </Badge>
-          </div>
-          <p className="text-xs text-brand-muted leading-relaxed">
-            Real-time tracking across 6 stages from help requested to named follow-up assignment.
-          </p>
-          <div className="pt-2 text-xs font-semibold text-brand-success">
-            Zero Lost In Transit
-          </div>
-        </Card>
+        <button
+          onClick={() => setActiveTab('checkin')}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
+            activeTab === 'checkin'
+              ? 'bg-brand-primary text-white shadow-xs'
+              : 'bg-white border border-brand-lavender-light text-brand-muted hover:text-brand-text hover:bg-brand-lavender/40'
+          }`}
+        >
+          <span>C. Daily Check-in</span>
+          <span className="w-2 h-2 rounded-full bg-emerald-400" />
+        </button>
+
+        <button
+          onClick={() => setActiveTab('contacts')}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
+            activeTab === 'contacts'
+              ? 'bg-brand-primary text-white shadow-xs'
+              : 'bg-white border border-brand-lavender-light text-brand-muted hover:text-brand-text hover:bg-brand-lavender/40'
+          }`}
+        >
+          <span>D. Emergency Contacts</span>
+          <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-brand-lavender text-brand-deep">
+            {emergencyContacts.length}
+          </span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('referral')}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
+            activeTab === 'referral'
+              ? 'bg-brand-primary text-white shadow-xs'
+              : 'bg-white border border-brand-lavender-light text-brand-muted hover:text-brand-text hover:bg-brand-lavender/40'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5" />
+          <span>Active Referral Loop</span>
+        </button>
       </div>
 
-      {/* Interactive Care Packet & Referral Previews */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-6">
-          <CarePacketPreview />
+      {loading ? (
+        <div className="py-16">
+          <LoadingSpinner size="lg" label="Loading clinical records from database..." />
         </div>
-        <div className="lg:col-span-6">
-          <ReferralStageTracker />
+      ) : (
+        <div className="space-y-8">
+          {/* TAB 1: OVERVIEW */}
+          {activeTab === 'overview' && (
+            <div className="space-y-6">
+              <PregnancyOverviewCard
+                record={pregnancyRecord}
+                patientId={patientId}
+                onRecordUpdated={(updated) => setPregnancyRecord(updated)}
+              />
+              <DataProvenanceLegend />
+            </div>
+          )}
+
+          {/* TAB 2: TIMELINE */}
+          {activeTab === 'timeline' && (
+            <div className="space-y-6">
+              <MedicalTimeline
+                entries={timelineEntries}
+                patientId={patientId}
+                onEntryAdded={(newEntry) => setTimelineEntries([newEntry, ...timelineEntries])}
+              />
+              <DataProvenanceLegend />
+            </div>
+          )}
+
+          {/* TAB 3: DAILY CHECK-IN */}
+          {activeTab === 'checkin' && (
+            <div className="space-y-6">
+              <DailyCheckinModule
+                checkins={dailyCheckins}
+                patientId={patientId}
+                onCheckinSubmitted={(newCheckin) => setDailyCheckins([newCheckin, ...dailyCheckins])}
+              />
+            </div>
+          )}
+
+          {/* TAB 4: CONTACTS & CONSENT */}
+          {activeTab === 'contacts' && (
+            <div className="space-y-6">
+              <EmergencyContactsCard
+                contacts={emergencyContacts}
+                patientId={patientId}
+                onContactsUpdated={(updated) => setEmergencyContacts(updated)}
+              />
+            </div>
+          )}
+
+          {/* TAB 5: REFERRAL LIFECYCLE TRACKER */}
+          {activeTab === 'referral' && (
+            <div className="space-y-6">
+              <ReferralStageTracker />
+            </div>
+          )}
         </div>
+      )}
+
+      {/* Security & RLS Compliance Notice */}
+      <div className="p-4 rounded-2xl bg-white border border-brand-lavender-light shadow-card flex items-center justify-between text-xs text-brand-muted">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>
+            <strong>Patient Data Confidentiality:</strong> Row-Level Security active. Only you and authorized healthcare providers can access your medical records.
+          </span>
+        </div>
+        <span className="font-mono text-[11px] text-brand-deep hidden sm:inline-block">
+          Patient ID: #{patientId.slice(0, 8)}
+        </span>
       </div>
     </div>
   );

@@ -1,8 +1,12 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { SupabaseHealthStatus } from '../types';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const env = (typeof import.meta !== 'undefined' && import.meta.env) 
+  ? import.meta.env 
+  : (typeof process !== 'undefined' ? process.env : {});
+
+const supabaseUrl = env?.VITE_SUPABASE_URL as string | undefined;
+const supabaseAnonKey = env?.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 // Determine if valid non-placeholder credentials are provided
 export const isSupabaseConfigured: boolean = Boolean(

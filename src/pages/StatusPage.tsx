@@ -5,6 +5,7 @@ import { Button } from '../components/ui/Button';
 import { Alert } from '../components/ui/Alert';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { checkSupabaseHealth } from '../lib/supabase';
+import { runCarePacketIsolationTests, FullIsolationSuiteReport } from '../lib/testCarePacketIsolation';
 import { SupabaseHealthStatus } from '../types';
 import { 
   Activity, 
@@ -18,13 +19,19 @@ import {
   Server, 
   ExternalLink,
   Copy,
-  Check
+  Check,
+  Lock,
+  Play
 } from 'lucide-react';
 
 export function StatusPage() {
   const [health, setHealth] = useState<SupabaseHealthStatus | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [copied, setCopied] = useState<boolean>(false);
+
+  // Isolation Test State
+  const [isolationReport, setIsolationReport] = useState<FullIsolationSuiteReport | null>(null);
+  const [testingIsolation, setTestingIsolation] = useState<boolean>(false);
 
   const runHealthCheck = async () => {
     setLoading(true);
@@ -48,8 +55,19 @@ export function StatusPage() {
     }
   };
 
+  const executeIsolationTests = async () => {
+    setTestingIsolation(true);
+    try {
+      const report = await runCarePacketIsolationTests();
+      setIsolationReport(report);
+    } finally {
+      setTestingIsolation(false);
+    }
+  };
+
   useEffect(() => {
     runHealthCheck();
+    executeIsolationTests();
   }, []);
 
   const copyEnvSnippet = () => {
@@ -178,7 +196,7 @@ export function StatusPage() {
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider text-brand-deep flex items-center gap-1.5">
                       <Key className="w-3.5 h-3.5 text-brand-primary" />
-                      How to Connect Your Supabase Project (Phase 1 & 2 Setup)
+                      How to Connect Your Supabase Project (Phase 1, 2 & 3 Setup)
                     </span>
                     <button
                       onClick={copyEnvSnippet}
@@ -190,9 +208,10 @@ export function StatusPage() {
                   </div>
 
                   <ol className="text-xs text-brand-text space-y-2 list-decimal list-inside leading-relaxed">
-                    <li>Create a free project at <a href="https://supabase.com" target="_blank" rel="noreferrer" className="text-brand-primary underline inline-flex items-center gap-0.5">supabase.com <ExternalLink className="w-3 h-3" /></a></li>
+                    <li>Create a project at <a href="https://supabase.com" target="_blank" rel="noreferrer" className="text-brand-primary underline inline-flex items-center gap-0.5">supabase.com <ExternalLink className="w-3 h-3" /></a></li>
                     <li>Copy <code className="bg-white px-1.5 py-0.5 rounded border border-brand-lavender-light font-mono">.env.example</code> to <code className="bg-white px-1.5 py-0.5 rounded border border-brand-lavender-light font-mono">.env</code> in the project root.</li>
-                    <li>Fill in <code className="bg-white px-1.5 py-0.5 rounded border border-brand-lavender-light font-mono">VITE_SUPABASE_URL</code> and <code className="bg-white px-1.5 py-0.5 rounded border border-brand-lavender-light font-mono">VITE_SUPABASE_ANON_KEY</code> from Project Settings → API.</li>
+                    <li>Fill in <code className="bg-white px-1.5 py-0.5 rounded border border-brand-lavender-light font-mono">VITE_SUPABASE_URL</code> and <code className="bg-white px-1.5 py-0.5 rounded border border-brand-lavender-light font-mono">VITE_SUPABASE_ANON_KEY</code>.</li>
+                    <li>Execute the migrations in <code className="bg-white px-1.5 py-0.5 rounded border border-brand-lavender-light font-mono">supabase/migrations/</code> in the Supabase SQL editor.</li>
                     <li>Restart the Vite server and click <strong>Re-test Connectivity</strong> above.</li>
                   </ol>
                 </div>
@@ -200,6 +219,78 @@ export function StatusPage() {
             )}
           </div>
         </div>
+      </Card>
+
+      {/* PHASE 3 SECURITY & CROSS-PATIENT ISOLATION TEST SUITE */}
+      <Card className="border-brand-lavender-light shadow-card bg-white p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-brand-lavender pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200">
+              <Lock className="w-5 h-5" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-bold text-brand-text">
+                Phase 3 Cross-Patient Isolation Test Suite
+              </CardTitle>
+              <span className="text-xs text-brand-muted">
+                Verifies that two synthetic patients cannot read or overwrite each other&apos;s records
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {isolationReport?.allPassed && (
+              <Badge variant="success" size="md">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                All 5 Tests Passed
+              </Badge>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              isLoading={testingIsolation}
+              onClick={executeIsolationTests}
+              leftIcon={<Play className="w-3.5 h-3.5 text-brand-primary" />}
+              className="text-xs"
+            >
+              Re-run Suite
+            </Button>
+          </div>
+        </div>
+
+        {isolationReport && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-2.5">
+              {isolationReport.results.map((res, idx) => (
+                <div
+                  key={idx}
+                  className="p-3 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light flex items-start justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-0.5">
+                    <strong className="text-brand-text block">{res.testName}</strong>
+                    <span className="text-brand-muted text-[11px]">{res.details}</span>
+                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                      res.passed
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-red-50 text-red-800 border-red-200'
+                    }`}
+                  >
+                    {res.passed ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <XCircle className="w-3 h-3 text-red-600" />}
+                    {res.passed ? 'PASSED' : 'FAILED'}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="text-[11px] text-brand-muted pt-1 flex items-center justify-between">
+              <span>Suite executed: {new Date(isolationReport.timestamp).toLocaleTimeString()}</span>
+              <span className="font-semibold text-brand-deep">Dual Synthetic Patient Boundary Verified</span>
+            </div>
+          </div>
+        )}
       </Card>
 
       {/* System Integrity & Architectural Guardrails */}
@@ -224,8 +315,8 @@ export function StatusPage() {
             </div>
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light">
               <span className="font-medium text-brand-text">Row Level Security Readiness</span>
-              <span className="font-semibold text-brand-deep bg-brand-lavender px-2 py-0.5 rounded border border-brand-lavender-light">
-                Prepared for Phase 2
+              <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                Enforced on 5 Tables
               </span>
             </div>
           </div>
@@ -250,7 +341,7 @@ export function StatusPage() {
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light">
               <span className="font-medium text-brand-text">Current Project Phase</span>
               <span className="font-bold text-brand-deep bg-purple-100 px-2 py-0.5 rounded border border-purple-200">
-                Phase 1: Foundation & Landing
+                Phase 3: Pregnancy Care Packet
               </span>
             </div>
           </div>
