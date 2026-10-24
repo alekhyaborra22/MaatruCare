@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from '../ui/Button';
+import { useAuth } from '../../context/AuthContext';
 import { 
   HeartHandshake, 
   Menu, 
@@ -8,14 +9,27 @@ import {
   Activity, 
   ShieldCheck, 
   Layers, 
-  ArrowRight
+  ArrowRight,
+  LogOut,
+  LayoutDashboard
 } from 'lucide-react';
 
 export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
+  const { user, profile, signOut } = useAuth();
 
   const isStatusPage = location.pathname === '/status';
+
+  // Determine user's dashboard route based on profile
+  const getDashboardPath = () => {
+    if (!profile) return '/login';
+    if (profile.role === 'pregnant_woman') return '/patient/dashboard';
+    if (!profile.is_approved) return '/pending-approval';
+    if (profile.role === 'asha_worker') return '/asha/dashboard';
+    if (profile.role === 'hospital_coordinator') return '/hospital/dashboard';
+    return '/patient/dashboard';
+  };
 
   const scrollToSection = (id: string) => {
     setMobileMenuOpen(false);
@@ -55,39 +69,39 @@ export function Navbar() {
           <nav className="hidden lg:flex items-center gap-1 xl:gap-2">
             <button
               onClick={() => scrollToSection('#concepts')}
-              className="px-3.5 py-2 text-sm font-medium text-brand-muted hover:text-brand-deep hover:bg-brand-lavender rounded-lg transition-colors"
+              className="px-3 py-2 text-sm font-medium text-brand-muted hover:text-brand-deep hover:bg-brand-lavender rounded-lg transition-colors"
             >
               Core Concepts
             </button>
             <button
               onClick={() => scrollToSection('#referral-flow')}
-              className="px-3.5 py-2 text-sm font-medium text-brand-muted hover:text-brand-deep hover:bg-brand-lavender rounded-lg transition-colors flex items-center gap-1.5"
+              className="px-3 py-2 text-sm font-medium text-brand-muted hover:text-brand-deep hover:bg-brand-lavender rounded-lg transition-colors flex items-center gap-1.5"
             >
               <Layers className="w-4 h-4 text-brand-primary" />
               6-Stage Referral
             </button>
             <button
               onClick={() => scrollToSection('#features')}
-              className="px-3.5 py-2 text-sm font-medium text-brand-muted hover:text-brand-deep hover:bg-brand-lavender rounded-lg transition-colors"
+              className="px-3 py-2 text-sm font-medium text-brand-muted hover:text-brand-deep hover:bg-brand-lavender rounded-lg transition-colors"
             >
               Features
             </button>
             <button
               onClick={() => scrollToSection('#who-its-for')}
-              className="px-3.5 py-2 text-sm font-medium text-brand-muted hover:text-brand-deep hover:bg-brand-lavender rounded-lg transition-colors"
+              className="px-3 py-2 text-sm font-medium text-brand-muted hover:text-brand-deep hover:bg-brand-lavender rounded-lg transition-colors"
             >
               Who It's For
             </button>
             <button
               onClick={() => scrollToSection('#privacy')}
-              className="px-3.5 py-2 text-sm font-medium text-brand-muted hover:text-brand-deep hover:bg-brand-lavender rounded-lg transition-colors flex items-center gap-1.5"
+              className="px-3 py-2 text-sm font-medium text-brand-muted hover:text-brand-deep hover:bg-brand-lavender rounded-lg transition-colors flex items-center gap-1.5"
             >
               <ShieldCheck className="w-4 h-4 text-brand-success" />
               Privacy & Consent
             </button>
             <Link
               to="/status"
-              className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
+              className={`px-3 py-2 text-sm font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
                 isStatusPage
                   ? 'bg-brand-lavender-light text-brand-deep font-semibold'
                   : 'text-brand-muted hover:text-brand-deep hover:bg-brand-lavender'
@@ -98,25 +112,48 @@ export function Navbar() {
             </Link>
           </nav>
 
-          {/* Action CTAs */}
+          {/* Action CTAs & Auth State */}
           <div className="hidden sm:flex items-center gap-3">
-            <Link to="/status">
-              <Button variant="ghost" size="sm">
-                Diagnostics
-              </Button>
-            </Link>
-            <button
-              onClick={() => scrollToSection('#preview')}
-              className="group"
-            >
-              <Button
-                variant="primary"
-                size="sm"
-                rightIcon={<ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />}
-              >
-                Explore Live Demo
-              </Button>
-            </button>
+            {user ? (
+              <div className="flex items-center gap-2">
+                <Link to={getDashboardPath()}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    leftIcon={<LayoutDashboard className="w-4 h-4" />}
+                    className="font-semibold shadow-sm"
+                  >
+                    {profile ? `${profile.full_name.split(' ')[0]}'s Portal` : 'My Dashboard'}
+                  </Button>
+                </Link>
+                <button
+                  onClick={signOut}
+                  title="Sign Out"
+                  className="p-2 text-brand-muted hover:text-brand-emergency hover:bg-red-50 rounded-xl transition-colors"
+                  aria-label="Sign out"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Link to="/login">
+                  <Button variant="ghost" size="sm" className="font-semibold text-brand-deep">
+                    Sign In
+                  </Button>
+                </Link>
+                <Link to="/register">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    rightIcon={<ArrowRight className="w-4 h-4" />}
+                    className="font-semibold shadow-sm"
+                  >
+                    Get Started
+                  </Button>
+                </Link>
+              </div>
+            )}
           </div>
 
           {/* Mobile Menu Button */}
@@ -139,6 +176,20 @@ export function Navbar() {
       {mobileMenuOpen && (
         <div className="lg:hidden bg-white border-b border-brand-lavender-light px-4 pt-3 pb-6 space-y-3 shadow-lg animate-in slide-in-from-top-2">
           <div className="flex flex-col space-y-1">
+            {user && (
+              <div className="p-3 mb-2 rounded-xl bg-brand-lavender/60 border border-brand-lavender-light flex items-center justify-between">
+                <div className="text-xs">
+                  <span className="text-brand-muted block">Signed in as</span>
+                  <strong className="text-brand-deep">{profile?.full_name || user.email}</strong>
+                </div>
+                <Link to={getDashboardPath()} onClick={() => setMobileMenuOpen(false)}>
+                  <Button variant="primary" size="sm">
+                    Open Dashboard
+                  </Button>
+                </Link>
+              </div>
+            )}
+
             <button
               onClick={() => scrollToSection('#concepts')}
               className="text-left px-3 py-2.5 text-base font-medium text-brand-text hover:bg-brand-lavender rounded-lg"
@@ -180,15 +231,35 @@ export function Navbar() {
               System Status
             </Link>
           </div>
+
           <div className="pt-3 border-t border-brand-lavender-light flex flex-col gap-2">
-            <button
-              onClick={() => scrollToSection('#preview')}
-              className="w-full"
-            >
-              <Button variant="primary" size="md" className="w-full justify-center">
-                Explore Demo Dashboard
+            {user ? (
+              <Button
+                variant="outline"
+                size="md"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  signOut();
+                }}
+                leftIcon={<LogOut className="w-4 h-4 text-brand-emergency" />}
+                className="w-full justify-center"
+              >
+                Sign Out
               </Button>
-            </button>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <Link to="/login" onClick={() => setMobileMenuOpen(false)}>
+                  <Button variant="outline" size="md" className="w-full justify-center">
+                    Sign In
+                  </Button>
+                </Link>
+                <Link to="/register" onClick={() => setMobileMenuOpen(false)}>
+                  <Button variant="primary" size="md" className="w-full justify-center">
+                    Get Started
+                  </Button>
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       )}
