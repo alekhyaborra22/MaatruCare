@@ -4,10 +4,12 @@ import { runEmergencyHandoverTests } from './lib/testEmergencyHandover';
 import { runReferralEngineTests } from './lib/testReferralEngine';
 import { runSlaEscalationTests } from './lib/testSlaEscalation';
 import { runPhase8Tests } from './lib/testPhase8Workflows';
+import { runEndToEndJourneyTests } from './lib/testEndToEndJourney';
+import { runSecurityAndIntegrityTests } from './lib/testSecurityAndIntegrity';
 
 async function main() {
   console.log('================================================================');
-  console.log('    MAATRUCARE TEST HARNESS: PHASES 3, 4, 5, 6, 7 & 8 SUITES   ');
+  console.log('   MAATRUCARE MASTER TEST HARNESS: ALL PHASES & SUITES (1 - 8)   ');
   console.log('================================================================\n');
 
   console.log('--- SUITE 1: PHASE 3 CROSS-PATIENT CARE PACKET ISOLATION ---');
@@ -58,18 +60,56 @@ async function main() {
   }
   console.log(`Phase 8 Result: ${phase8Report.allPassed ? 'ALL TESTS PASSED' : 'TESTS FAILED'}\n`);
 
+  console.log('--- SUITE 7: PHASE 9 END-TO-END SYNTHETIC PATIENT JOURNEY (16 STEPS) ---');
+  const e2eReport = await runEndToEndJourneyTests();
+  for (const res of e2eReport.results) {
+    const status = res.passed ? 'PASS' : 'FAIL';
+    console.log(`[${status}] ${res.testName}\n       -> ${res.details}`);
+  }
+  console.log(`Phase 9 E2E Result: ${e2eReport.allPassed ? 'ALL TESTS PASSED' : 'TESTS FAILED'}\n`);
+
+  console.log('--- SUITE 8: PHASE 9 SECURITY ATTACK VECTORS & DATA INTEGRITY ---');
+  const secReport = await runSecurityAndIntegrityTests();
+  for (const res of secReport.results) {
+    const status = res.passed ? 'PASS' : 'FAIL';
+    console.log(`[${status}] ${res.testName}\n       -> ${res.details}`);
+  }
+  console.log(`Phase 9 Security/Integrity Result: ${secReport.allPassed ? 'ALL TESTS PASSED' : 'TESTS FAILED'}\n`);
+
+  const totalTests =
+    phase3Report.results.length +
+    phase4Report.results.length +
+    phase5Report.results.length +
+    phase6Report.results.length +
+    phase7Report.results.length +
+    phase8Report.results.length +
+    e2eReport.results.length +
+    secReport.results.length;
+
+  const passedTests =
+    phase3Report.results.filter((r) => r.passed).length +
+    phase4Report.results.filter((r) => r.passed).length +
+    phase5Report.results.filter((r) => r.passed).length +
+    phase6Report.results.filter((r) => r.passed).length +
+    phase7Report.results.filter((r) => r.passed).length +
+    phase8Report.results.filter((r) => r.passed).length +
+    e2eReport.results.filter((r) => r.passed).length +
+    secReport.results.filter((r) => r.passed).length;
+
   const allPassed =
     phase3Report.allPassed &&
     phase4Report.allPassed &&
     phase5Report.allPassed &&
     phase6Report.allPassed &&
     phase7Report.allPassed &&
-    phase8Report.allPassed;
+    phase8Report.allPassed &&
+    e2eReport.allPassed &&
+    secReport.allPassed;
 
   console.log('================================================================');
   console.log(
     `OVERALL RUNNER RESULT: ${
-      allPassed ? 'ALL 6 SUITES PASSED (30/30 TESTS)' : 'TESTS FAILED'
+      allPassed ? `ALL 8 SUITES PASSED (${passedTests}/${totalTests} TESTS)` : 'TESTS FAILED'
     }`
   );
   console.log('================================================================');

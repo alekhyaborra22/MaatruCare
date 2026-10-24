@@ -11,6 +11,8 @@ import { runEmergencyHandoverTests, EmergencyHandoverSuiteReport } from '../lib/
 import { runReferralEngineTests, ReferralEngineSuiteReport } from '../lib/testReferralEngine';
 import { runSlaEscalationTests, SlaEscalationSuiteReport } from '../lib/testSlaEscalation';
 import { runPhase8Tests, Phase8SuiteReport } from '../lib/testPhase8Workflows';
+import { runEndToEndJourneyTests, EndToEndSuiteReport } from '../lib/testEndToEndJourney';
+import { runSecurityAndIntegrityTests, SecurityIntegritySuiteReport } from '../lib/testSecurityAndIntegrity';
 import { getAiProviderStatus } from '../services/aiExtractionService';
 import { SupabaseHealthStatus } from '../types';
 import { 
@@ -31,7 +33,9 @@ import {
   AlertOctagon,
   Layers,
   Clock,
-  Users
+  Users,
+  Compass,
+  ShieldAlert
 } from 'lucide-react';
 
 export function StatusPage() {
@@ -62,6 +66,14 @@ export function StatusPage() {
   // ASHA Workspace, Trusted Contacts & Audit Test State (Phase 8)
   const [phase8Report, setPhase8Report] = useState<Phase8SuiteReport | null>(null);
   const [testingPhase8, setTestingPhase8] = useState<boolean>(false);
+
+  // End-to-End Journey Test State (Phase 9 Suite 7)
+  const [e2eReport, setE2eReport] = useState<EndToEndSuiteReport | null>(null);
+  const [testingE2e, setTestingE2e] = useState<boolean>(false);
+
+  // Security & Integrity Test State (Phase 9 Suite 8)
+  const [securityReport, setSecurityReport] = useState<SecurityIntegritySuiteReport | null>(null);
+  const [testingSecurity, setTestingSecurity] = useState<boolean>(false);
 
   const runHealthCheck = async () => {
     setLoading(true);
@@ -145,6 +157,26 @@ export function StatusPage() {
     }
   };
 
+  const executeE2eTests = async () => {
+    setTestingE2e(true);
+    try {
+      const report = await runEndToEndJourneyTests();
+      setE2eReport(report);
+    } finally {
+      setTestingE2e(false);
+    }
+  };
+
+  const executeSecurityTests = async () => {
+    setTestingSecurity(true);
+    try {
+      const report = await runSecurityAndIntegrityTests();
+      setSecurityReport(report);
+    } finally {
+      setTestingSecurity(false);
+    }
+  };
+
   useEffect(() => {
     runHealthCheck();
     executeIsolationTests();
@@ -153,6 +185,8 @@ export function StatusPage() {
     executeReferralTests();
     executeSlaTests();
     executePhase8Tests();
+    executeE2eTests();
+    executeSecurityTests();
   }, []);
 
   const copyEnvSnippet = () => {
@@ -720,6 +754,150 @@ export function StatusPage() {
         )}
       </Card>
 
+      {/* PHASE 9 END-TO-END PATIENT JOURNEY TEST SUITE */}
+      <Card className="border-brand-lavender-light shadow-card bg-white p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-brand-lavender pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center border border-indigo-200">
+              <Compass className="w-5 h-5" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-bold text-brand-text">
+                Phase 9 End-to-End Synthetic Patient Journey Suite (16 Steps)
+              </CardTitle>
+              <span className="text-xs text-brand-muted">
+                Validates the complete maternal journey: registration, scan upload, AI extraction, handover QR, 6-stage closed-loop referral, SLA escalation, and audit trail
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {e2eReport?.allPassed && (
+              <Badge variant="success" size="md">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                All 6 Journey Stages Passed
+              </Badge>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              isLoading={testingE2e}
+              onClick={executeE2eTests}
+              leftIcon={<Play className="w-3.5 h-3.5 text-brand-primary" />}
+              className="text-xs"
+            >
+              Re-run Suite
+            </Button>
+          </div>
+        </div>
+
+        {e2eReport && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-2.5">
+              {e2eReport.results.map((res, idx) => (
+                <div
+                  key={idx}
+                  className="p-3 rounded-xl bg-indigo-50/40 border border-indigo-100 flex items-start justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-0.5">
+                    <strong className="text-brand-text block">{res.testName}</strong>
+                    <span className="text-brand-muted text-[11px]">{res.details}</span>
+                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                      res.passed
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-red-50 text-red-800 border-red-200'
+                    }`}
+                  >
+                    {res.passed ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <XCircle className="w-3 h-3 text-red-600" />}
+                    {res.passed ? 'PASSED' : 'FAILED'}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="text-[11px] text-brand-muted pt-1 flex items-center justify-between">
+              <span>Suite executed: {new Date(e2eReport.timestamp).toLocaleTimeString()}</span>
+              <span className="font-semibold text-indigo-950">16-Step Sovereign Maternal Care Journey Verified</span>
+            </div>
+          </div>
+        )}
+      </Card>
+
+      {/* PHASE 9 SECURITY ATTACK VECTORS & DATA INTEGRITY TEST SUITE */}
+      <Card className="border-brand-lavender-light shadow-card bg-white p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-brand-lavender pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center border border-rose-200">
+              <ShieldAlert className="w-5 h-5" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-bold text-brand-text">
+                Phase 9 Security Attack Vectors & Data Integrity Guardrails
+              </CardTitle>
+              <span className="text-xs text-brand-muted">
+                Verifies cross-patient isolation, ASHA boundaries, coordinator scoping, 0 medical access contacts, MIME protection, 0 bundle secrets, 17-table RLS, and state machine integrity
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {securityReport?.allPassed && (
+              <Badge variant="success" size="md">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                All 11 Guards Verified
+              </Badge>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              isLoading={testingSecurity}
+              onClick={executeSecurityTests}
+              leftIcon={<Play className="w-3.5 h-3.5 text-brand-primary" />}
+              className="text-xs"
+            >
+              Re-run Suite
+            </Button>
+          </div>
+        </div>
+
+        {securityReport && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-2.5">
+              {securityReport.results.map((res, idx) => (
+                <div
+                  key={idx}
+                  className="p-3 rounded-xl bg-rose-50/40 border border-rose-100 flex items-start justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-0.5">
+                    <strong className="text-brand-text block">{res.testName}</strong>
+                    <span className="text-brand-muted text-[11px]">{res.details}</span>
+                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                      res.passed
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-red-50 text-red-800 border-red-200'
+                    }`}
+                  >
+                    {res.passed ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <XCircle className="w-3 h-3 text-red-600" />}
+                    {res.passed ? 'PASSED' : 'FAILED'}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="text-[11px] text-brand-muted pt-1 flex items-center justify-between">
+              <span>Suite executed: {new Date(securityReport.timestamp).toLocaleTimeString()}</span>
+              <span className="font-semibold text-rose-950">11 Security Attack Vectors & Data Integrity Guards Enforced</span>
+            </div>
+          </div>
+        )}
+      </Card>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Phase 7 SLA Clocks & Escalation Diagnostics */}
         <Card className="border-brand-lavender-light bg-white p-6 space-y-4 md:col-span-2">
@@ -936,7 +1114,7 @@ export function StatusPage() {
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light">
               <span className="font-medium text-brand-text">Current Project Phase</span>
               <span className="font-bold text-purple-950 bg-purple-100 px-2 py-0.5 rounded border border-purple-300">
-                Phase 8: ASHA Workspace, Trusted Contacts, Audit & Language
+                Phase 9: Full Integration, Security & Deployment Ready
               </span>
             </div>
           </div>
