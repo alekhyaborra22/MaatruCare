@@ -126,4 +126,57 @@ export interface EmergencyContact {
   updated_at?: string;
 }
 
+export type ReportDocumentType =
+  | 'ultrasound'
+  | 'blood_lab'
+  | 'prescription'
+  | 'discharge_summary'
+  | 'antenatal_card'
+  | 'other';
+
+export type ReportProcessingStatus =
+  | 'uploaded'
+  | 'processing'
+  | 'review_required'
+  | 'confirmed'
+  | 'failed';
+
+export type ExtractionStatus =
+  | 'ai_extracted'
+  | 'uncertain'
+  | 'missing'
+  | 'patient_confirmed'
+  | 'rejected';
+
+export interface PatientReport {
+  id: string;
+  patient_id: string;
+  file_name: string;
+  file_path: string;
+  file_size: number;
+  mime_type: string;
+  document_type: ReportDocumentType;
+  processing_status: ReportProcessingStatus;
+  error_message?: string | null;
+  signed_url?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ReportExtraction {
+  id: string;
+  report_id: string;
+  patient_id: string;
+  field_name: string;
+  field_label: string;
+  extracted_value: string;
+  corrected_value?: string | null;
+  source_reference: string;
+  confidence_score: number;
+  status: ExtractionStatus;
+  created_at?: string;
+  updated_at?: string;
+}
+
+
 

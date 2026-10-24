@@ -13,7 +13,8 @@ import {
   PregnancyRecord, 
   MedicalTimelineEntry, 
   DailyCheckin, 
-  EmergencyContact 
+  EmergencyContact,
+  PatientReport 
 } from '../../types';
 import { 
   getPregnancyRecord, 
@@ -21,12 +22,18 @@ import {
   getDailyCheckins, 
   getEmergencyContacts 
 } from '../../services/carePacketService';
+import { fetchPatientReports } from '../../services/reportStorageService';
+import { ReportUploadModal } from '../../components/reports/ReportUploadModal';
+import { ExtractionReviewModal } from '../../components/reports/ExtractionReviewModal';
+import { ReportCard } from '../../components/reports/ReportCard';
 import { 
   Heart, 
   AlertOctagon, 
   LogOut, 
   ShieldCheck, 
-  Layers
+  Layers,
+  FileText,
+  UploadCloud
 } from 'lucide-react';
 
 export function PatientDashboard() {
@@ -40,26 +47,33 @@ export function PatientDashboard() {
   const [timelineEntries, setTimelineEntries] = useState<MedicalTimelineEntry[]>([]);
   const [dailyCheckins, setDailyCheckins] = useState<DailyCheckin[]>([]);
   const [emergencyContacts, setEmergencyContacts] = useState<EmergencyContact[]>([]);
+  const [reports, setReports] = useState<PatientReport[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Modals for reports & extractions
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [reviewingReport, setReviewingReport] = useState<PatientReport | null>(null);
+
   // Active Section Tab
-  const [activeTab, setActiveTab] = useState<'overview' | 'timeline' | 'checkin' | 'contacts' | 'referral'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'timeline' | 'checkin' | 'contacts' | 'reports' | 'referral'>('overview');
 
   useEffect(() => {
     async function loadPatientCarePacket() {
       setLoading(true);
       try {
-        const [record, timeline, checkins, contacts] = await Promise.all([
+        const [record, timeline, checkins, contacts, reps] = await Promise.all([
           getPregnancyRecord(patientId),
           getTimelineEntries(patientId),
           getDailyCheckins(patientId),
           getEmergencyContacts(patientId),
+          fetchPatientReports(patientId),
         ]);
 
         setPregnancyRecord(record);
         setTimelineEntries(timeline);
         setDailyCheckins(checkins);
         setEmergencyContacts(contacts);
+        setReports(reps);
       } catch (err) {
         console.error('Error loading care packet:', err);
       } finally {
@@ -69,6 +83,22 @@ export function PatientDashboard() {
 
     loadPatientCarePacket();
   }, [patientId]);
+
+  const refreshReports = async () => {
+    const reps = await fetchPatientReports(patientId);
+    setReports(reps);
+  };
+
+  const handleExtractionConfirmed = async () => {
+    const [record, timeline, reps] = await Promise.all([
+      getPregnancyRecord(patientId),
+      getTimelineEntries(patientId),
+      fetchPatientReports(patientId),
+    ]);
+    setPregnancyRecord(record);
+    setTimelineEntries(timeline);
+    setReports(reps);
+  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
@@ -171,6 +201,21 @@ export function PatientDashboard() {
         </button>
 
         <button
+          onClick={() => setActiveTab('reports')}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
+            activeTab === 'reports'
+              ? 'bg-brand-primary text-white shadow-xs'
+              : 'bg-white border border-brand-lavender-light text-brand-muted hover:text-brand-text hover:bg-brand-lavender/40'
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5" />
+          <span>E. Medical Reports & AI</span>
+          <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-brand-lavender text-brand-deep">
+            {reports.length}
+          </span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('referral')}
           className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
             activeTab === 'referral'
@@ -235,13 +280,90 @@ export function PatientDashboard() {
             </div>
           )}
 
-          {/* TAB 5: REFERRAL LIFECYCLE TRACKER */}
+          {/* TAB 5: MEDICAL REPORTS & AI EXTRACTION */}
+          {activeTab === 'reports' && (
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 bg-gradient-to-r from-purple-50 to-white rounded-2xl border border-purple-100">
+                <div>
+                  <h3 className="text-lg font-bold text-gray-950 flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-purple-700" />
+                    Private Medical Reports & AI-Assisted Extraction
+                  </h3>
+                  <p className="text-xs text-gray-600 mt-1 max-w-xl">
+                    Upload PDF scans or images of ultrasound reports, lab tests, and discharge summaries. Our clinical AI pipeline extracts vital parameters with source citations for your review before anything updates your Care Packet.
+                  </p>
+                </div>
+
+                <Button
+                  variant="primary"
+                  onClick={() => setIsUploadModalOpen(true)}
+                  leftIcon={<UploadCloud className="w-4 h-4" />}
+                  className="shrink-0 bg-purple-700 hover:bg-purple-800"
+                >
+                  Upload Medical Report
+                </Button>
+              </div>
+
+              {reports.length === 0 ? (
+                <div className="text-center py-12 px-4 rounded-2xl border-2 border-dashed border-purple-200 bg-purple-50/50">
+                  <FileText className="w-12 h-12 text-purple-400 mx-auto mb-3" />
+                  <h4 className="text-base font-semibold text-gray-800">No Medical Reports Uploaded Yet</h4>
+                  <p className="text-xs text-gray-500 max-w-sm mx-auto mt-1 mb-4">
+                    Upload ultrasound scans, hospital discharge notes, or antenatal cards to automatically extract clinical details.
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsUploadModalOpen(true)}
+                    leftIcon={<UploadCloud className="w-4 h-4" />}
+                    className="text-xs"
+                  >
+                    Upload Your First Document
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4">
+                  {reports.map((report) => (
+                    <ReportCard
+                      key={report.id}
+                      report={report}
+                      onRefresh={refreshReports}
+                      onOpenReview={(rep) => setReviewingReport(rep)}
+                    />
+                  ))}
+                </div>
+              )}
+
+              <DataProvenanceLegend />
+            </div>
+          )}
+
+          {/* TAB 6: REFERRAL LIFECYCLE TRACKER */}
           {activeTab === 'referral' && (
             <div className="space-y-6">
               <ReferralStageTracker />
             </div>
           )}
         </div>
+      )}
+
+      {/* Upload and Review Modals */}
+      <ReportUploadModal
+        patientId={patientId}
+        isOpen={isUploadModalOpen}
+        onClose={() => setIsUploadModalOpen(false)}
+        onReportUploaded={(newReport) => {
+          setReports([newReport, ...reports]);
+          setIsUploadModalOpen(false);
+        }}
+      />
+
+      {reviewingReport && (
+        <ExtractionReviewModal
+          report={reviewingReport}
+          isOpen={Boolean(reviewingReport)}
+          onClose={() => setReviewingReport(null)}
+          onExtractionConfirmed={handleExtractionConfirmed}
+        />
       )}
 
       {/* Security & RLS Compliance Notice */}
