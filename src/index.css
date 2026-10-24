@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color: #282238;
+  }
+
+  body {
+    background-color: #F6F2FC;
+    color: #282238;
+    overflow-x: hidden;
+  }
+}
+
+/* Custom scrollbar for clean healthcare UI */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #F6F2FC;
+}
+::-webkit-scrollbar-thumb {
+  background: #EDE5FA;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #6C4AB6;
+}
