@@ -18,6 +18,7 @@ interface AuthContextType {
   isConfigured: boolean;
   signUp: (email: string, password: string, options: SignUpOptions) => Promise<{ error: AuthError | Error | null }>;
   signIn: (email: string, password: string) => Promise<{ error: AuthError | Error | null }>;
+  signInAsDemo: (role: UserRole) => void;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ error: AuthError | Error | null }>;
   updatePassword: (newPassword: string) => Promise<{ error: AuthError | Error | null }>;
@@ -67,8 +68,70 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // Fallback synthetic profiles for demo / offline prototype mode
+  const DEMO_PROFILES: Record<UserRole, UserProfile> = {
+    pregnant_woman: {
+      id: 'pat-demo-ananya-sharma',
+      full_name: 'Ananya Sharma',
+      phone: '+91 98765 43210',
+      preferred_language: 'en',
+      role: 'pregnant_woman',
+      is_approved: true,
+      created_at: new Date().toISOString(),
+    },
+    asha_worker: {
+      id: 'asha-worker-demo-001',
+      full_name: 'Laxmi Devi (ASHA Sector 4)',
+      phone: '+91 91234 56789',
+      preferred_language: 'hi',
+      role: 'asha_worker',
+      is_approved: true,
+      created_at: new Date().toISOString(),
+    },
+    hospital_coordinator: {
+      id: 'coord-dist-01',
+      full_name: 'Dr. Priya Nair (Triage In-Charge)',
+      phone: '+91 22 2600 0108',
+      preferred_language: 'en',
+      role: 'hospital_coordinator',
+      is_approved: true,
+      created_at: new Date().toISOString(),
+    },
+  };
+
+  const signInAsDemo = (role: UserRole) => {
+    const demoProfile = DEMO_PROFILES[role];
+    const demoUser = {
+      id: demoProfile.id,
+      email: `${role}@maatrucare.demo`,
+      app_metadata: {},
+      user_metadata: {
+        full_name: demoProfile.full_name,
+        role: demoProfile.role,
+      },
+      aud: 'authenticated',
+      created_at: new Date().toISOString(),
+    } as unknown as User;
+
+    setUser(demoUser);
+    setProfile(demoProfile);
+    try {
+      sessionStorage.setItem('maatrucare_demo_role', role);
+    } catch {
+      // Storage unavailable
+    }
+  };
+
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) {
+      try {
+        const savedRole = sessionStorage.getItem('maatrucare_demo_role') as UserRole | null;
+        if (savedRole && DEMO_PROFILES[savedRole]) {
+          signInAsDemo(savedRole);
+        }
+      } catch {
+        // Storage unavailable
+      }
       setLoading(false);
       return;
     }
@@ -162,6 +225,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (supabase) {
       await supabase.auth.signOut();
     }
+    try {
+      sessionStorage.removeItem('maatrucare_demo_role');
+    } catch {
+      // Storage unavailable
+    }
     setUser(null);
     setSession(null);
     setProfile(null);
@@ -213,6 +281,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isConfigured: isSupabaseConfigured,
         signUp,
         signIn,
+        signInAsDemo,
         signOut,
         resetPassword,
         updatePassword,

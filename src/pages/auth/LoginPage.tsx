@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Alert } from '../../components/ui/Alert';
+import { Badge } from '../../components/ui/Badge';
 import { 
   HeartHandshake, 
   Mail, 
@@ -11,11 +12,12 @@ import {
   Eye, 
   EyeOff, 
   ArrowRight,
-  ShieldCheck
+  ShieldCheck,
+  Sparkles
 } from 'lucide-react';
 
 export function LoginPage() {
-  const { signIn, isConfigured } = useAuth();
+  const { signIn, signInAsDemo, isConfigured } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -80,6 +82,58 @@ export function LoginPage() {
             </Link>.
           </Alert>
         )}
+
+        {/* Quick Demo Access Buttons (Instant Evaluation) */}
+        <div className="bg-brand-lavender/50 border border-brand-lavender-light p-4 rounded-2xl space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-brand-deep uppercase tracking-wider flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-brand-primary" />
+              Quick Demo Access (Prototype Evaluation)
+            </span>
+            <Badge variant="demo" size="sm">Prototype Mode</Badge>
+          </div>
+          <p className="text-[11px] text-brand-muted">
+            Explore role-tailored dashboards immediately using pre-configured synthetic profiles:
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="text-xs justify-center py-2 bg-white"
+              onClick={() => {
+                signInAsDemo('pregnant_woman');
+                navigate('/patient/dashboard');
+              }}
+            >
+              👩 Mother
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="text-xs justify-center py-2 bg-white"
+              onClick={() => {
+                signInAsDemo('asha_worker');
+                navigate('/asha/dashboard');
+              }}
+            >
+              🩺 ASHA
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="text-xs justify-center py-2 bg-white"
+              onClick={() => {
+                signInAsDemo('hospital_coordinator');
+                navigate('/hospital/dashboard');
+              }}
+            >
+              🏥 Coordinator
+            </Button>
+          </div>
+        </div>
 
         <Card className="border-brand-lavender-light shadow-card bg-white p-6 sm:p-8">
           <form onSubmit={handleSubmit} className="space-y-5">
