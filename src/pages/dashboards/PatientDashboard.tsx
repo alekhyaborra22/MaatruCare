@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { Card, CardTitle } from '../../components/ui/Card';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { PregnancyOverviewCard } from '../../components/care-packet/PregnancyOverviewCard';
 import { MedicalTimeline } from '../../components/care-packet/MedicalTimeline';
@@ -9,13 +10,17 @@ import { DailyCheckinModule } from '../../components/care-packet/DailyCheckinMod
 import { EmergencyContactsCard } from '../../components/care-packet/EmergencyContactsCard';
 import { DataProvenanceLegend } from '../../components/care-packet/DataProvenanceLegend';
 import { ReferralStageTracker } from '../../components/dashboard-preview/ReferralStageTracker';
+import { RequestReferralModal } from '../../components/referrals/RequestReferralModal';
 import { 
   PregnancyRecord, 
   MedicalTimelineEntry, 
   DailyCheckin, 
   EmergencyContact,
   PatientReport,
-  EmergencyHandoverPacket 
+  EmergencyHandoverPacket,
+  ReferralRecord,
+  ReferralEventRecord,
+  FollowUpTaskRecord,
 } from '../../types';
 import { 
   getPregnancyRecord, 
@@ -25,6 +30,11 @@ import {
 } from '../../services/carePacketService';
 import { fetchPatientReports } from '../../services/reportStorageService';
 import { getPatientHandoverPackets } from '../../services/handoverService';
+import { 
+  getPatientReferrals, 
+  getReferralEvents, 
+  getFollowUpTasks 
+} from '../../services/referralService';
 import { ReportUploadModal } from '../../components/reports/ReportUploadModal';
 import { ExtractionReviewModal } from '../../components/reports/ExtractionReviewModal';
 import { ReportCard } from '../../components/reports/ReportCard';
@@ -38,7 +48,12 @@ import {
   Layers,
   FileText,
   UploadCloud,
-  ArrowRight
+  ArrowRight,
+  PlusCircle,
+  Building2,
+  CalendarCheck,
+  History,
+  CheckCircle2
 } from 'lucide-react';
 
 export function PatientDashboard() {
@@ -53,13 +68,21 @@ export function PatientDashboard() {
   const [dailyCheckins, setDailyCheckins] = useState<DailyCheckin[]>([]);
   const [emergencyContacts, setEmergencyContacts] = useState<EmergencyContact[]>([]);
   const [reports, setReports] = useState<PatientReport[]>([]);
+  const [handoverPackets, setHandoverPackets] = useState<EmergencyHandoverPacket[]>([]);
+
+  // Phase 6 Referral States
+  const [referrals, setReferrals] = useState<ReferralRecord[]>([]);
+  const [selectedReferralId, setSelectedReferralId] = useState<string | null>(null);
+  const [referralEvents, setReferralEvents] = useState<ReferralEventRecord[]>([]);
+  const [followUpTasks, setFollowUpTasks] = useState<FollowUpTaskRecord[]>([]);
+
   const [loading, setLoading] = useState(true);
 
-  // Modals for reports & extractions
+  // Modals for reports, handover, and referrals
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [reviewingReport, setReviewingReport] = useState<PatientReport | null>(null);
   const [isHandoverModalOpen, setIsHandoverModalOpen] = useState(false);
-  const [handoverPackets, setHandoverPackets] = useState<EmergencyHandoverPacket[]>([]);
+  const [isRequestReferralOpen, setIsRequestReferralOpen] = useState(false);
 
   // Active Section Tab
   const [activeTab, setActiveTab] = useState<'overview' | 'timeline' | 'checkin' | 'contacts' | 'reports' | 'referral'>('overview');
@@ -68,13 +91,15 @@ export function PatientDashboard() {
     async function loadPatientCarePacket() {
       setLoading(true);
       try {
-        const [record, timeline, checkins, contacts, reps, pkts] = await Promise.all([
+        const [record, timeline, checkins, contacts, reps, pkts, refs, tasks] = await Promise.all([
           getPregnancyRecord(patientId),
           getTimelineEntries(patientId),
           getDailyCheckins(patientId),
           getEmergencyContacts(patientId),
           fetchPatientReports(patientId),
           getPatientHandoverPackets(patientId),
+          getPatientReferrals(patientId),
+          getFollowUpTasks(patientId),
         ]);
 
         setPregnancyRecord(record);
@@ -83,6 +108,14 @@ export function PatientDashboard() {
         setEmergencyContacts(contacts);
         setReports(reps);
         setHandoverPackets(pkts);
+        setReferrals(refs);
+        setFollowUpTasks(tasks);
+
+        if (refs.length > 0) {
+          setSelectedReferralId(refs[0].id);
+          const evts = await getReferralEvents(refs[0].id);
+          setReferralEvents(evts);
+        }
       } catch (err) {
         console.error('Error loading care packet:', err);
       } finally {
@@ -92,6 +125,13 @@ export function PatientDashboard() {
 
     loadPatientCarePacket();
   }, [patientId]);
+
+  // Load events whenever selected referral changes
+  const handleSelectReferral = async (refId: string) => {
+    setSelectedReferralId(refId);
+    const evts = await getReferralEvents(refId);
+    setReferralEvents(evts);
+  };
 
   const refreshReports = async () => {
     const reps = await fetchPatientReports(patientId);
@@ -108,6 +148,17 @@ export function PatientDashboard() {
     setTimelineEntries(timeline);
     setReports(reps);
   };
+
+  const handleReferralCreated = async (newRef: ReferralRecord) => {
+    const updated = [newRef, ...referrals];
+    setReferrals(updated);
+    setSelectedReferralId(newRef.id);
+    const evts = await getReferralEvents(newRef.id);
+    setReferralEvents(evts);
+    setActiveTab('referral');
+  };
+
+  const selectedReferral = referrals.find((r) => r.id === selectedReferralId) || referrals[0] || null;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
@@ -254,7 +305,12 @@ export function PatientDashboard() {
           }`}
         >
           <Layers className="w-3.5 h-3.5" />
-          <span>Active Referral Loop</span>
+          <span>F. Active Referral Loop</span>
+          {referrals.length > 0 && (
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-brand-lavender text-brand-deep">
+              {referrals.length}
+            </span>
+          )}
         </button>
       </div>
 
@@ -367,10 +423,191 @@ export function PatientDashboard() {
             </div>
           )}
 
-          {/* TAB 6: REFERRAL LIFECYCLE TRACKER */}
+          {/* TAB 6: REFERRAL LIFECYCLE TRACKER (PHASE 6 CLOSED LOOP) */}
           {activeTab === 'referral' && (
             <div className="space-y-6">
-              <ReferralStageTracker />
+              {/* Top Action Header */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 bg-gradient-to-r from-brand-lavender/40 to-white rounded-2xl border border-brand-lavender-light">
+                <div>
+                  <h3 className="text-lg font-bold text-brand-deep flex items-center gap-2">
+                    <Layers className="w-5 h-5 text-brand-primary" />
+                    Closed-Loop Emergency Referral Protocol
+                  </h3>
+                  <p className="text-xs text-brand-muted mt-1 max-w-xl">
+                    "No referral should end at an alert." Track every sequential stage in real time from initial transfer request through triage admission and mandatory community follow-up.
+                  </p>
+                </div>
+
+                <Button
+                  variant="emergency"
+                  size="md"
+                  onClick={() => setIsRequestReferralOpen(true)}
+                  leftIcon={<PlusCircle className="w-4 h-4" />}
+                  className="shrink-0 font-bold shadow-md shadow-red-950/20"
+                >
+                  Initiate Urgent Referral
+                </Button>
+              </div>
+
+              {/* Referral Switcher if multiple exist */}
+              {referrals.length > 1 && (
+                <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                  <span className="text-xs font-bold text-brand-muted uppercase shrink-0">Your Referrals:</span>
+                  {referrals.map((ref) => (
+                    <button
+                      key={ref.id}
+                      onClick={() => handleSelectReferral(ref.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-all border ${
+                        selectedReferral?.id === ref.id
+                          ? 'bg-brand-primary text-white border-brand-primary shadow-xs'
+                          : 'bg-white text-brand-text border-brand-lavender-light hover:bg-brand-lavender/20'
+                      }`}
+                    >
+                      #{ref.id.slice(0, 10)} ({ref.facility_name?.split(' ')[0]}...)
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Main Referral Tracker */}
+              {selectedReferral ? (
+                <div className="space-y-6">
+                  {/* Active Referral Metadata Card */}
+                  <div className="p-4 rounded-2xl bg-white border border-brand-lavender-light shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Building2 className="w-4 h-4 text-brand-primary" />
+                        <span className="font-bold text-brand-deep text-sm">
+                          {selectedReferral.facility_name}
+                        </span>
+                        <Badge
+                          variant={
+                            selectedReferral.triage_priority === 'critical'
+                              ? 'emergency'
+                              : selectedReferral.triage_priority === 'urgent'
+                              ? 'warning'
+                              : 'primary'
+                          }
+                          size="sm"
+                        >
+                          {selectedReferral.triage_priority.toUpperCase()} PRIORITY
+                        </Badge>
+                      </div>
+                      <p className="text-brand-text">
+                        <strong>Reason:</strong> {selectedReferral.urgency_reason}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <div className="text-right">
+                        <span className="text-brand-muted block text-[11px]">Logged Since</span>
+                        <span className="font-medium text-brand-deep">
+                          {new Date(selectedReferral.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Upgraded 6-Stage Visual Stepper */}
+                  <ReferralStageTracker
+                    referral={selectedReferral}
+                    events={referralEvents}
+                    onRefresh={() => handleSelectReferral(selectedReferral.id)}
+                  />
+
+                  {/* Follow-Up Tasks Section */}
+                  {followUpTasks.length > 0 && (
+                    <Card className="border-brand-lavender-light shadow-card bg-white p-5 space-y-4">
+                      <CardTitle className="text-base font-bold text-brand-deep flex items-center justify-between">
+                        <span className="flex items-center gap-2">
+                          <CalendarCheck className="w-4 h-4 text-emerald-600" />
+                          Mandatory Community Follow-Up Assignment (Closed Loop)
+                        </span>
+                        <Badge variant="success" size="sm">
+                          GOVERNANCE ENFORCED
+                        </Badge>
+                      </CardTitle>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                        {followUpTasks.map((task) => (
+                          <div
+                            key={task.id}
+                            className="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-100 space-y-2"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-emerald-950">
+                                Assigned Owner: {task.assigned_to_name}
+                              </span>
+                              <span className="font-mono text-[10px] text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded">
+                                Due: {task.due_date}
+                              </span>
+                            </div>
+                            <p className="text-emerald-900 leading-relaxed">
+                              <strong>Required Clinical Action:</strong> {task.required_action}
+                            </p>
+                            <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 font-medium">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Status: {task.status.toUpperCase()}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </Card>
+                  )}
+
+                  {/* Audit Trail Timeline */}
+                  {referralEvents.length > 0 && (
+                    <Card className="border-brand-lavender-light shadow-card bg-white p-5 space-y-4">
+                      <CardTitle className="text-base font-bold text-brand-deep flex items-center gap-2">
+                        <History className="w-4 h-4 text-brand-primary" />
+                        Referral Audit Trail & Sequence Log
+                      </CardTitle>
+
+                      <div className="space-y-2.5">
+                        {referralEvents.map((evt, idx) => (
+                          <div
+                            key={evt.id || idx}
+                            className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="space-y-0.5">
+                              <div className="flex items-center gap-2">
+                                <span className="font-bold text-brand-deep uppercase text-[11px]">
+                                  {evt.stage.replace('_', ' ')}
+                                </span>
+                                <span className="text-brand-muted text-[10px]">
+                                  by {evt.actor_name} ({evt.actor_role.replace('_', ' ')})
+                                </span>
+                              </div>
+                              <p className="text-brand-text">{evt.notes}</p>
+                            </div>
+
+                            <span className="text-brand-muted font-mono text-[10px] shrink-0">
+                              {new Date(evt.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </Card>
+                  )}
+                </div>
+              ) : (
+                <div className="text-center py-12 px-4 rounded-2xl border-2 border-dashed border-brand-lavender bg-brand-lavender/20 space-y-3">
+                  <Layers className="w-12 h-12 text-brand-primary/60 mx-auto" />
+                  <h4 className="text-base font-bold text-brand-deep">No Active Emergency Referrals</h4>
+                  <p className="text-xs text-brand-muted max-w-md mx-auto">
+                    When high-risk obstetric conditions require transfer to a higher-level facility, an emergency referral is initiated with real-time tracking across all 6 stages.
+                  </p>
+                  <Button
+                    variant="emergency"
+                    size="sm"
+                    onClick={() => setIsRequestReferralOpen(true)}
+                    leftIcon={<PlusCircle className="w-4 h-4" />}
+                    className="font-bold"
+                  >
+                    Initiate Urgent Referral
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -405,6 +642,15 @@ export function PatientDashboard() {
         onPacketCreated={(newPkt) => {
           setHandoverPackets([newPkt, ...handoverPackets]);
         }}
+      />
+
+      {/* Request Referral Modal (Phase 6) */}
+      <RequestReferralModal
+        patientId={patientId}
+        patientName={profile?.full_name || 'Expectant Mother'}
+        isOpen={isRequestReferralOpen}
+        onClose={() => setIsRequestReferralOpen(false)}
+        onReferralCreated={handleReferralCreated}
       />
 
       {/* Security & RLS Compliance Notice */}

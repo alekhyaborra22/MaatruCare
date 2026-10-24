@@ -8,6 +8,7 @@ import { checkSupabaseHealth } from '../lib/supabase';
 import { runCarePacketIsolationTests, FullIsolationSuiteReport } from '../lib/testCarePacketIsolation';
 import { runReportExtractionTests, ReportExtractionSuiteReport } from '../lib/testReportExtraction';
 import { runEmergencyHandoverTests, EmergencyHandoverSuiteReport } from '../lib/testEmergencyHandover';
+import { runReferralEngineTests, ReferralEngineSuiteReport } from '../lib/testReferralEngine';
 import { getAiProviderStatus } from '../services/aiExtractionService';
 import { SupabaseHealthStatus } from '../types';
 import { 
@@ -18,16 +19,15 @@ import {
   AlertTriangle, 
   CheckCircle2, 
   XCircle, 
-  Key, 
   Server, 
-  ExternalLink,
   Copy,
   Check,
   Lock,
   Play,
   Sparkles,
   FileCheck,
-  AlertOctagon
+  AlertOctagon,
+  Layers
 } from 'lucide-react';
 
 export function StatusPage() {
@@ -46,6 +46,10 @@ export function StatusPage() {
   // Emergency Handover Test State (Phase 5)
   const [handoverReport, setHandoverReport] = useState<EmergencyHandoverSuiteReport | null>(null);
   const [testingHandover, setTestingHandover] = useState<boolean>(false);
+
+  // Referral Engine Test State (Phase 6)
+  const [referralReport, setReferralReport] = useState<ReferralEngineSuiteReport | null>(null);
+  const [testingReferral, setTestingReferral] = useState<boolean>(false);
 
   const runHealthCheck = async () => {
     setLoading(true);
@@ -99,11 +103,22 @@ export function StatusPage() {
     }
   };
 
+  const executeReferralTests = async () => {
+    setTestingReferral(true);
+    try {
+      const report = await runReferralEngineTests();
+      setReferralReport(report);
+    } finally {
+      setTestingReferral(false);
+    }
+  };
+
   useEffect(() => {
     runHealthCheck();
     executeIsolationTests();
     executeExtractionTests();
     executeHandoverTests();
+    executeReferralTests();
   }, []);
 
   const copyEnvSnippet = () => {
@@ -161,115 +176,97 @@ export function StatusPage() {
               </div>
             </div>
 
-            {loading ? (
-              <Badge variant="neutral" size="md">
-                <RefreshCw className="w-3 h-3 animate-spin" />
-                Probing Backend...
-              </Badge>
-            ) : health?.status === 'configured_connected' ? (
-              <Badge variant="success" size="md">
-                <CheckCircle2 className="w-3.5 h-3.5 text-brand-success" />
-                Connected ({health.latencyMs}ms)
-              </Badge>
-            ) : health?.status === 'configured_unreachable' ? (
-              <Badge variant="emergency" size="md">
-                <XCircle className="w-3.5 h-3.5 text-brand-emergency" />
-                Unreachable ({health.latencyMs}ms)
-              </Badge>
-            ) : (
-              <Badge variant="warning" size="md">
-                <AlertTriangle className="w-3.5 h-3.5 text-brand-warning" />
-                Supabase Unconfigured
-              </Badge>
-            )}
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              {loading ? (
+                <LoadingSpinner size="sm" label="Probing..." />
+              ) : health?.isConnected ? (
+                <Badge variant="success" size="md">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Live Connected
+                </Badge>
+              ) : (
+                <Badge variant="warning" size="md">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  Local Fallback Active
+                </Badge>
+              )}
+            </div>
           </div>
 
-          <div className="pt-6 space-y-6">
-            {loading ? (
-              <div className="py-8">
-                <LoadingSpinner size="md" label="Conducting live backend probe..." />
-              </div>
-            ) : health?.status === 'configured_connected' ? (
-              <div className="space-y-4">
-                <Alert variant="success" title="Backend Online & Responsive">
-                  MaatruCare has established genuine, verified communication with your Supabase instance.
-                  Roundtrip probe completed in {health.latencyMs}ms.
-                </Alert>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-6">
+            <div className="p-4 rounded-xl bg-brand-lavender/40 border border-brand-lavender-light">
+              <span className="text-xs font-semibold text-brand-muted uppercase tracking-wider block mb-1">
+                Connection Status
+              </span>
+              <span className="text-sm font-bold text-brand-text flex items-center gap-1.5">
+                {health?.isConnected ? (
+                  <>
+                    <CheckCircle2 className="w-4 h-4 text-brand-success" />
+                    Operational & Responsive
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="w-4 h-4 text-brand-warning" />
+                    Disconnected / Unconfigured
+                  </>
+                )}
+              </span>
+            </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                  <div className="p-3 rounded-xl bg-brand-lavender/40 border border-brand-lavender-light">
-                    <span className="text-brand-muted block font-medium">Masked Endpoint</span>
-                    <span className="font-mono font-bold text-brand-deep">{health.urlMasked}</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-brand-lavender/40 border border-brand-lavender-light">
-                    <span className="text-brand-muted block font-medium">Latency</span>
-                    <span className="font-mono font-bold text-brand-success">{health.latencyMs} ms</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-brand-lavender/40 border border-brand-lavender-light">
-                    <span className="text-brand-muted block font-medium">Last Checked</span>
-                    <span className="font-mono text-brand-text">{new Date(health.checkedAt).toLocaleTimeString()}</span>
-                  </div>
-                </div>
-              </div>
-            ) : health?.status === 'configured_unreachable' ? (
-              <div className="space-y-4">
-                <Alert variant="emergency" title="Connection Probe Failed">
-                  Credentials are provided, but the backend probe failed:
-                  <div className="mt-1 font-mono text-xs text-red-900 bg-red-100/50 p-2 rounded">
-                    {health.errorMessage}
-                  </div>
-                </Alert>
-              </div>
-            ) : (
-              <div className="space-y-5">
-                <Alert variant="warning" title="No Real Supabase Project Connected">
-                  As required by the global rules, MaatruCare <strong>never displays a fake green Connected badge</strong>.
-                  The application is currently running in local prototype mode. To connect your real Supabase instance,
-                  add your credentials to the project environment file.
-                </Alert>
+            <div className="p-4 rounded-xl bg-brand-lavender/40 border border-brand-lavender-light">
+              <span className="text-xs font-semibold text-brand-muted uppercase tracking-wider block mb-1">
+                Project Endpoint
+              </span>
+              <span className="text-sm font-mono text-brand-text truncate block">
+                {health?.urlMasked || 'None specified'}
+              </span>
+            </div>
 
-                <div className="p-4 rounded-xl bg-brand-lavender/50 border border-brand-lavender-light space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-brand-deep flex items-center gap-1.5">
-                      <Key className="w-3.5 h-3.5 text-brand-primary" />
-                      How to Connect Your Supabase Project (Phase 1, 2 & 3 Setup)
-                    </span>
-                    <button
-                      onClick={copyEnvSnippet}
-                      className="text-xs text-brand-primary hover:text-brand-deep flex items-center gap-1 font-semibold"
-                    >
-                      {copied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                      {copied ? 'Copied!' : 'Copy .env format'}
-                    </button>
-                  </div>
-
-                  <ol className="text-xs text-brand-text space-y-2 list-decimal list-inside leading-relaxed">
-                    <li>Create a project at <a href="https://supabase.com" target="_blank" rel="noreferrer" className="text-brand-primary underline inline-flex items-center gap-0.5">supabase.com <ExternalLink className="w-3 h-3" /></a></li>
-                    <li>Copy <code className="bg-white px-1.5 py-0.5 rounded border border-brand-lavender-light font-mono">.env.example</code> to <code className="bg-white px-1.5 py-0.5 rounded border border-brand-lavender-light font-mono">.env</code> in the project root.</li>
-                    <li>Fill in <code className="bg-white px-1.5 py-0.5 rounded border border-brand-lavender-light font-mono">VITE_SUPABASE_URL</code> and <code className="bg-white px-1.5 py-0.5 rounded border border-brand-lavender-light font-mono">VITE_SUPABASE_ANON_KEY</code>.</li>
-                    <li>Execute the migrations in <code className="bg-white px-1.5 py-0.5 rounded border border-brand-lavender-light font-mono">supabase/migrations/</code> in the Supabase SQL editor.</li>
-                    <li>Restart the Vite server and click <strong>Re-test Connectivity</strong> above.</li>
-                  </ol>
-                </div>
-              </div>
-            )}
+            <div className="p-4 rounded-xl bg-brand-lavender/40 border border-brand-lavender-light">
+              <span className="text-xs font-semibold text-brand-muted uppercase tracking-wider block mb-1">
+                Round-Trip Latency
+              </span>
+              <span className="text-sm font-bold text-brand-text">
+                {health?.latencyMs !== null ? `${health?.latencyMs} ms` : 'N/A (Local Mode)'}
+              </span>
+            </div>
           </div>
+
+          {!health?.isConfigured && (
+            <div className="mt-6">
+              <Alert variant="warning" title="Running in Honest Local Storage Fallback Mode">
+                <p className="mb-2">
+                  No remote Supabase credentials detected in environment variables. MaatruCare is currently executing using in-memory partitioned storage with strict simulated authentication.
+                </p>
+                <div className="bg-white/80 p-3 rounded-lg border border-amber-200 font-mono text-xs text-amber-900 flex items-center justify-between">
+                  <span>{`VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY`}</span>
+                  <button
+                    onClick={copyEnvSnippet}
+                    className="flex items-center gap-1 text-[11px] font-sans font-bold text-brand-primary hover:underline"
+                  >
+                    {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copied ? 'Copied' : 'Copy Template'}
+                  </button>
+                </div>
+              </Alert>
+            </div>
+          )}
         </div>
       </Card>
 
-      {/* PHASE 3 SECURITY & CROSS-PATIENT ISOLATION TEST SUITE */}
+      {/* PHASE 3 CARE PACKET ISOLATION TEST SUITE */}
       <Card className="border-brand-lavender-light shadow-card bg-white p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-brand-lavender pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200">
-              <Lock className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-brand-lavender text-brand-primary flex items-center justify-center border border-brand-lavender-light">
+              <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
               <CardTitle className="text-base font-bold text-brand-text">
-                Phase 3 Cross-Patient Isolation Test Suite
+                Phase 3 Cross-Patient Care Packet Isolation Test Suite
               </CardTitle>
               <span className="text-xs text-brand-muted">
-                Verifies that two synthetic patients cannot read or overwrite each other&apos;s records
+                Verifies patient record isolation, partitioned symptom tracking, and RLS integrity
               </span>
             </div>
           </div>
@@ -323,25 +320,25 @@ export function StatusPage() {
 
             <div className="text-[11px] text-brand-muted pt-1 flex items-center justify-between">
               <span>Suite executed: {new Date(isolationReport.timestamp).toLocaleTimeString()}</span>
-              <span className="font-semibold text-brand-deep">Dual Synthetic Patient Boundary Verified</span>
+              <span className="font-semibold text-brand-deep">Automated Verification Gate Compliant</span>
             </div>
           </div>
         )}
       </Card>
 
-      {/* PHASE 4 MEDICAL REPORT STORAGE & AI EXTRACTION TEST SUITE */}
+      {/* PHASE 4 PRIVATE REPORT STORAGE & AI EXTRACTION TEST SUITE */}
       <Card className="border-brand-lavender-light shadow-card bg-white p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-brand-lavender pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-200">
+            <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center border border-purple-200">
               <FileCheck className="w-5 h-5" />
             </div>
             <div>
               <CardTitle className="text-base font-bold text-brand-text">
-                Phase 4 Private Storage & AI Extraction Test Suite
+                Phase 4 Private Report Storage & AI Extraction Test Suite
               </CardTitle>
               <span className="text-xs text-brand-muted">
-                Verifies MIME/size security checks, signed URL access, citation accuracy, and patient confirmation sovereignty
+                Verifies MIME validation, 10MB limit, 5-minute signed URLs, verifiable citations, and patient rejection sovereignty
               </span>
             </div>
           </div>
@@ -472,7 +469,128 @@ export function StatusPage() {
           </div>
         )}
       </Card>
+
+      {/* PHASE 6 CLOSED-LOOP REFERRAL ENGINE TEST SUITE */}
+      <Card className="border-brand-lavender-light shadow-card bg-white p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-brand-lavender pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-brand-primary text-white flex items-center justify-center shadow-xs">
+              <Layers className="w-5 h-5" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-bold text-brand-text">
+                Phase 6 Closed-Loop Referral Engine & State Machine Test Suite
+              </CardTitle>
+              <span className="text-xs text-brand-muted">
+                Verifies complete 6-stage lifecycle, invalid sequence skips rejection, facility security isolation, mandatory follow-up rule, and duplicate debounce
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {referralReport?.allPassed && (
+              <Badge variant="success" size="md">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                All 5 Tests Passed
+              </Badge>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              isLoading={testingReferral}
+              onClick={executeReferralTests}
+              leftIcon={<Play className="w-3.5 h-3.5 text-brand-primary" />}
+              className="text-xs"
+            >
+              Re-run Suite
+            </Button>
+          </div>
+        </div>
+
+        {referralReport && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-2.5">
+              {referralReport.results.map((res, idx) => (
+                <div
+                  key={idx}
+                  className="p-3 rounded-xl bg-purple-50/40 border border-purple-100 flex items-start justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-0.5">
+                    <strong className="text-brand-text block">{res.testName}</strong>
+                    <span className="text-brand-muted text-[11px]">{res.details}</span>
+                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                      res.passed
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-red-50 text-red-800 border-red-200'
+                    }`}
+                  >
+                    {res.passed ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <XCircle className="w-3 h-3 text-red-600" />}
+                    {res.passed ? 'PASSED' : 'FAILED'}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="text-[11px] text-brand-muted pt-1 flex items-center justify-between">
+              <span>Suite executed: {new Date(referralReport.timestamp).toLocaleTimeString()}</span>
+              <span className="font-semibold text-brand-deep">6-Stage State Machine & Mandatory Ownership Verified</span>
+            </div>
+          </div>
+        )}
+      </Card>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Phase 6 Architecture & Governance Diagnostic */}
+        <Card className="border-brand-lavender-light bg-white p-6 space-y-4 md:col-span-2">
+          <CardTitle className="text-base font-bold text-brand-deep flex items-center justify-between">
+            <span className="flex items-center gap-2">
+              <Layers className="w-4 h-4 text-brand-primary" />
+              Closed-Loop Referral Engine Architecture (Phase 6)
+            </span>
+            <Badge variant="success" size="sm">
+              Strict Sequential Protocol Active
+            </Badge>
+          </CardTitle>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div className="p-3 rounded-xl bg-purple-50 border border-purple-100 space-y-1">
+              <span className="font-semibold text-purple-900 block">6-Stage State Machine</span>
+              <span className="text-gray-700 block">Help &rarr; Ack &rarr; Contact &rarr; Arrival &rarr; Care &rarr; Follow-up</span>
+              <span className="text-[11px] text-emerald-700 font-medium">
+                Stage skips strictly rejected
+              </span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-purple-50 border border-purple-100 space-y-1">
+              <span className="font-semibold text-purple-900 block">Facility Triage Queues</span>
+              <span className="text-gray-700 block font-mono text-[11px]">authorized_facilities</span>
+              <span className="text-[11px] text-brand-primary font-medium">
+                Facility coordinator RLS scoped
+              </span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-purple-50 border border-purple-100 space-y-1">
+              <span className="font-semibold text-purple-900 block">Closed-Loop Rule</span>
+              <span className="text-gray-700 block">No referral completed without named follow-up owner</span>
+              <span className="text-[11px] text-emerald-700 font-medium">
+                Community task logged in audit trail
+              </span>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light text-xs text-brand-muted flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <span>
+              <strong>Clinical Integrity Rule:</strong> "No pregnant woman should arrive at a hospital as a stranger, and no referral should end at an alert." All facilities are honestly labeled [Simulated Prototype Facility] in demo environments.
+            </span>
+            <span className="text-[11px] font-semibold text-brand-deep shrink-0">
+              Debounce Guard: 30s duplicate block
+            </span>
+          </div>
+        </Card>
+
         {/* AI Provider & Storage Architecture Diagnostic */}
         <Card className="border-brand-lavender-light bg-white p-6 space-y-4 md:col-span-2">
           <CardTitle className="text-base font-bold text-brand-deep flex items-center justify-between">
@@ -514,15 +632,6 @@ export function StatusPage() {
               </span>
             </div>
           </div>
-
-          <div className="p-3 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light text-xs text-brand-muted flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <span>
-              <strong>Clinical Integrity Rule:</strong> No fake green badges or mocked live calls masquerading as connected. When unconfigured, users can test with verifiable synthetic benchmarks.
-            </span>
-            <span className="text-[11px] font-semibold text-brand-deep shrink-0">
-              RLS Isolation: Enforced on all uploaded files
-            </span>
-          </div>
         </Card>
 
         <Card className="border-brand-lavender-light bg-white p-6 space-y-4">
@@ -546,7 +655,7 @@ export function StatusPage() {
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light">
               <span className="font-medium text-brand-text">Row Level Security Readiness</span>
               <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                Enforced on 9 Tables
+                Enforced on 13 Tables
               </span>
             </div>
           </div>
@@ -570,8 +679,8 @@ export function StatusPage() {
             </div>
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light">
               <span className="font-medium text-brand-text">Current Project Phase</span>
-              <span className="font-bold text-brand-deep bg-red-100 text-red-950 px-2 py-0.5 rounded border border-red-200">
-                Phase 5: Emergency Handover Packet
+              <span className="font-bold text-brand-deep bg-purple-100 text-purple-950 px-2 py-0.5 rounded border border-purple-200">
+                Phase 6: Closed-Loop Referrals
               </span>
             </div>
           </div>

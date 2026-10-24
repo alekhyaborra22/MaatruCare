@@ -6,15 +6,35 @@ import {
   Clock, 
   UserCheck, 
   FileCheck2, 
-  ShieldAlert
+  ShieldAlert,
+  Sparkles
 } from 'lucide-react';
-import { ReferralStageDetail } from '../../types';
+import { ReferralRecord, ReferralEventRecord, ReferralStageKey } from '../../types';
+import { STAGE_SEQUENCE } from '../../services/referralService';
 
-const INITIAL_STAGES: ReferralStageDetail[] = [
+export interface ReferralStageTrackerProps {
+  referral?: ReferralRecord | null;
+  events?: ReferralEventRecord[];
+  onRefresh?: () => void;
+}
+
+interface DisplayStage {
+  id: number;
+  stageKey: ReferralStageKey;
+  name: string;
+  description: string;
+  defaultActor: string;
+  status: 'completed' | 'current' | 'pending';
+  timestamp?: string;
+  notes?: string;
+  owner?: string;
+}
+
+const DEMO_STAGES: DisplayStage[] = [
   {
     id: 1,
+    stageKey: 'help_requested',
     name: 'Help Requested',
-    label: '1. Help Requested',
     description: 'ASHA worker triggered urgent transfer packet for high BP & severe headache.',
     defaultActor: 'Sunita Devi (ASHA Worker #104)',
     status: 'completed',
@@ -23,8 +43,8 @@ const INITIAL_STAGES: ReferralStageDetail[] = [
   },
   {
     id: 2,
+    stageKey: 'hospital_acknowledged',
     name: 'Hospital Acknowledged',
-    label: '2. Hospital Acknowledged',
     description: 'Tertiary OBGYN triage coordinator accepted incoming packet & prepared bay.',
     defaultActor: 'Dr. Priya Nair (District Hospital Triage)',
     status: 'completed',
@@ -33,8 +53,8 @@ const INITIAL_STAGES: ReferralStageDetail[] = [
   },
   {
     id: 3,
+    stageKey: 'patient_contacted',
     name: 'Patient Contacted',
-    label: '3. Patient Contacted',
     description: 'On-duty nurse reached accompanying family in transit to confirm ETA & status.',
     defaultActor: 'Staff Nurse Anjali Verma',
     status: 'completed',
@@ -43,8 +63,8 @@ const INITIAL_STAGES: ReferralStageDetail[] = [
   },
   {
     id: 4,
+    stageKey: 'arrival_recorded',
     name: 'Arrival Recorded',
-    label: '4. Arrival Recorded',
     description: 'Emergency gate security and triage nurse confirmed patient in-person entry.',
     defaultActor: 'Triage Desk Sister Geeta',
     status: 'completed',
@@ -53,8 +73,8 @@ const INITIAL_STAGES: ReferralStageDetail[] = [
   },
   {
     id: 5,
+    stageKey: 'care_status_updated',
     name: 'Care Status Updated',
-    label: '5. Care Status Updated',
     description: 'Clinical evaluation recorded; IV labetalol administered; vitals stabilizing.',
     defaultActor: 'Dr. M. K. Kulkarni (Senior Consultant)',
     status: 'completed',
@@ -63,8 +83,8 @@ const INITIAL_STAGES: ReferralStageDetail[] = [
   },
   {
     id: 6,
+    stageKey: 'follow_up_assigned',
     name: 'Follow-up Assigned',
-    label: '6. Follow-up Assigned',
     description: 'Mandatory follow-up owner recorded. Referral closed loop completed.',
     defaultActor: 'Assigned: ANM Sunita Devi & PHC Dr. Rao',
     status: 'current',
@@ -74,9 +94,87 @@ const INITIAL_STAGES: ReferralStageDetail[] = [
   },
 ];
 
-export function ReferralStageTracker() {
-  const [activeStageId, setActiveStageId] = useState<number>(6);
-  const selectedStage = INITIAL_STAGES.find((s) => s.id === activeStageId) || INITIAL_STAGES[0];
+const STAGE_META: Record<ReferralStageKey, { id: number; name: string; defaultDesc: string }> = {
+  help_requested: {
+    id: 1,
+    name: 'Help Requested',
+    defaultDesc: 'Emergency referral initiated with vital care packet metrics and triage priority.',
+  },
+  hospital_acknowledged: {
+    id: 2,
+    name: 'Hospital Acknowledged',
+    defaultDesc: 'Authorized receiving hospital accepted referral and reserved triage bay.',
+  },
+  patient_contacted: {
+    id: 3,
+    name: 'Patient Contacted',
+    defaultDesc: 'Hospital triage team contacted patient or escort en route to verify ETA & vitals.',
+  },
+  arrival_recorded: {
+    id: 4,
+    name: 'Arrival Recorded',
+    defaultDesc: 'Physical patient arrival verified at facility gate and admitted into labor ward.',
+  },
+  care_status_updated: {
+    id: 5,
+    name: 'Care Status Updated',
+    defaultDesc: 'Clinical evaluation recorded with active treatment plan and maternal vitals.',
+  },
+  follow_up_assigned: {
+    id: 6,
+    name: 'Follow-up Assigned',
+    defaultDesc: 'Mandatory named follow-up owner recorded. Closed-loop referral finalized.',
+  },
+};
+
+export function ReferralStageTracker({ referral, events }: ReferralStageTrackerProps) {
+  // If real referral is provided, compute stages dynamically
+  let displayStages: DisplayStage[] = DEMO_STAGES;
+
+  if (referral) {
+    const currentIndex = STAGE_SEQUENCE.indexOf(referral.current_stage);
+
+    displayStages = STAGE_SEQUENCE.map((stageKey, idx) => {
+      const meta = STAGE_META[stageKey];
+      const matchingEvent = events?.find((e) => e.stage === stageKey);
+
+      let status: 'completed' | 'current' | 'pending' = 'pending';
+      if (idx < currentIndex) {
+        status = 'completed';
+      } else if (idx === currentIndex) {
+        status = referral.is_closed ? 'completed' : 'current';
+      }
+
+      let timestamp = matchingEvent
+        ? new Date(matchingEvent.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : undefined;
+
+      let defaultActor = matchingEvent?.actor_name || (idx <= currentIndex ? 'Care Team' : 'Pending Action');
+      let notes = matchingEvent?.notes || meta.defaultDesc;
+
+      return {
+        id: meta.id,
+        stageKey,
+        name: meta.name,
+        description: meta.defaultDesc,
+        defaultActor,
+        status,
+        timestamp,
+        notes,
+        owner: referral.assigned_follow_up_name || undefined,
+      };
+    });
+  }
+
+  // Active highlighted stage
+  const defaultHighlightId = referral
+    ? (STAGE_SEQUENCE.indexOf(referral.current_stage) + 1)
+    : 6;
+
+  const [activeStageId, setActiveStageId] = useState<number>(defaultHighlightId);
+
+  // Keep active stage valid if stages change
+  const selectedStage = displayStages.find((s) => s.id === activeStageId) || displayStages[0];
 
   return (
     <Card className="border-brand-lavender-light shadow-card bg-white">
@@ -84,35 +182,56 @@ export function ReferralStageTracker() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <CardTitle className="text-base sm:text-lg flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-brand-primary animate-pulse" />
-              Active Referral Journey #REF-8821
+              <span className={`w-2.5 h-2.5 rounded-full ${referral?.is_closed ? 'bg-emerald-500' : 'bg-brand-primary animate-pulse'}`} />
+              {referral ? (
+                <span>Active Referral Journey #{referral.id.slice(0, 10)}</span>
+              ) : (
+                <span>Active Referral Journey #REF-8821</span>
+              )}
             </CardTitle>
-            <Badge variant="demo" size="sm">
-              ILLUSTRATIVE DEMO DATA
-            </Badge>
+            {!referral ? (
+              <Badge variant="demo" size="sm">
+                ILLUSTRATIVE DEMO DATA
+              </Badge>
+            ) : referral.is_closed ? (
+              <Badge variant="success" size="sm">
+                CLOSED LOOP VERIFIED
+              </Badge>
+            ) : (
+              <Badge variant="emergency" size="sm">
+                IN PROGRESS &bull; STAGE {STAGE_SEQUENCE.indexOf(referral.current_stage) + 1}/6
+              </Badge>
+            )}
           </div>
           <p className="text-xs sm:text-sm text-brand-muted">
-            Six-Stage Closed-Loop Protocol — Never leaves a pregnant mother at an alert.
+            {referral
+              ? `Target Facility: ${referral.facility_name || 'District Hospital'} &bull; Priority: ${referral.triage_priority.toUpperCase()}`
+              : 'Six-Stage Closed-Loop Protocol — Never leaves a pregnant mother at an alert.'}
           </p>
         </div>
 
         <div className="mt-2 sm:mt-0 flex items-center gap-2 text-xs font-medium text-brand-deep bg-brand-lavender px-3 py-1.5 rounded-lg border border-brand-lavender-light">
           <Clock className="w-3.5 h-3.5 text-brand-primary" />
-          <span>Total Elapsed: 1h 40m</span>
+          <span>
+            {referral
+              ? `Initiated ${new Date(referral.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${new Date(referral.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+              : 'Total Elapsed: 1h 40m'}
+          </span>
         </div>
       </CardHeader>
 
       <CardContent className="pt-6 space-y-6">
         {/* Six Stages Progress Stepper */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-          {INITIAL_STAGES.map((stage) => {
-            const isSelected = stage.id === activeStageId;
+          {displayStages.map((stage) => {
+            const isSelected = stage.id === selectedStage.id;
             const isCompleted = stage.status === 'completed';
             const isCurrent = stage.status === 'current';
 
             return (
               <button
                 key={stage.id}
+                type="button"
                 onClick={() => setActiveStageId(stage.id)}
                 className={`flex flex-col p-3 text-left rounded-xl border transition-all text-xs relative ${
                   isSelected
@@ -132,7 +251,9 @@ export function ReferralStageTracker() {
                   >
                     {isCompleted ? <CheckCircle2 className="w-3.5 h-3.5 stroke-[2.5]" /> : stage.id}
                   </span>
-                  <span className="text-[10px] text-brand-muted font-mono">{stage.timestamp?.split(' ')[0]}</span>
+                  {stage.timestamp && (
+                    <span className="text-[10px] text-brand-muted font-mono">{stage.timestamp}</span>
+                  )}
                 </div>
 
                 <div className="font-semibold text-brand-text leading-tight mb-1">
@@ -160,10 +281,20 @@ export function ReferralStageTracker() {
             </div>
 
             <Badge
-              variant={selectedStage.status === 'completed' ? 'success' : 'primary'}
+              variant={
+                selectedStage.status === 'completed'
+                  ? 'success'
+                  : selectedStage.status === 'current'
+                  ? 'emergency'
+                  : 'neutral'
+              }
               size="sm"
             >
-              {selectedStage.status === 'completed' ? 'Verified & Timestamped' : 'Awaiting Final Sign-Off'}
+              {selectedStage.status === 'completed'
+                ? 'Verified & Timestamped'
+                : selectedStage.status === 'current'
+                ? 'Currently Active Stage'
+                : 'Awaiting Prior Stages'}
             </Badge>
           </div>
 
@@ -175,7 +306,7 @@ export function ReferralStageTracker() {
             <div className="p-2.5 rounded-xl bg-white border border-brand-lavender-light flex items-start gap-2.5">
               <UserCheck className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" />
               <div>
-                <span className="text-brand-muted block font-medium">Responsible Actor</span>
+                <span className="text-brand-muted block font-medium">Logged Actor</span>
                 <span className="font-semibold text-brand-text">{selectedStage.defaultActor}</span>
               </div>
             </div>
@@ -183,21 +314,28 @@ export function ReferralStageTracker() {
             <div className="p-2.5 rounded-xl bg-white border border-brand-lavender-light flex items-start gap-2.5">
               <FileCheck2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               <div>
-                <span className="text-brand-muted block font-medium">Logged Clinical Action</span>
-                <span className="font-medium text-brand-text">{selectedStage.notes}</span>
+                <span className="text-brand-muted block font-medium">Recorded Clinical Log</span>
+                <span className="font-medium text-brand-text">{selectedStage.notes || 'Pending'}</span>
               </div>
             </div>
           </div>
 
           {selectedStage.id === 6 && (
-            <div className="p-3 rounded-xl bg-purple-50/80 border border-brand-primary/30 flex items-start gap-3 mt-2 text-xs">
+            <div className="p-3.5 rounded-xl bg-purple-50/90 border border-brand-primary/30 flex items-start gap-3 mt-2 text-xs">
               <ShieldAlert className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <p className="font-bold text-brand-deep">
-                  Closed-Loop Rule Enforced
+                <p className="font-bold text-brand-deep flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-brand-primary" />
+                  Closed-Loop Governance Rule Enforced
                 </p>
                 <p className="text-brand-text text-xs leading-relaxed">
-                  MaatruCare prevents closing this referral until a named follow-up owner (<strong>{selectedStage.owner}</strong>) is permanently logged in the audit trail.
+                  MaatruCare prevents closing this referral until a named follow-up owner
+                  {selectedStage.owner ? (
+                    <> (<strong>{selectedStage.owner}</strong>)</>
+                  ) : (
+                    ' and required action'
+                  )}{' '}
+                  is permanently logged in the audit trail.
                 </p>
               </div>
             </div>

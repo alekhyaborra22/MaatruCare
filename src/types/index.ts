@@ -248,5 +248,73 @@ export interface AuditLogEntry {
   created_at: string;
 }
 
+export type ReferralStageKey =
+  | 'help_requested'
+  | 'hospital_acknowledged'
+  | 'patient_contacted'
+  | 'arrival_recorded'
+  | 'care_status_updated'
+  | 'follow_up_assigned';
+
+export type TriagePriority = 'critical' | 'urgent' | 'routine';
+
+export type FacilityType =
+  | 'district_hospital'
+  | 'sub_district_hospital'
+  | 'chc'
+  | 'tertiary_medical_college';
+
+export interface AuthorizedFacility {
+  id: string;
+  name: string;
+  facility_type: FacilityType;
+  district: string;
+  state: string;
+  emergency_phone: string;
+  is_simulated: boolean;
+  created_at?: string;
+}
+
+export interface ReferralRecord {
+  id: string;
+  patient_id: string;
+  facility_id: string;
+  current_stage: ReferralStageKey;
+  triage_priority: TriagePriority;
+  urgency_reason: string;
+  assigned_coordinator_id?: string | null;
+  assigned_follow_up_name?: string | null;
+  is_closed: boolean;
+  created_at: string;
+  created_by: string;
+  updated_at: string;
+  patient_name?: string;
+  facility_name?: string;
+}
+
+export interface ReferralEventRecord {
+  id: string;
+  referral_id: string;
+  stage: ReferralStageKey;
+  actor_id: string;
+  actor_name: string;
+  actor_role: string;
+  notes?: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface FollowUpTaskRecord {
+  id: string;
+  referral_id: string;
+  patient_id: string;
+  assigned_to_name: string;
+  required_action: string;
+  due_date: string;
+  status: 'pending' | 'in_progress' | 'completed';
+  completed_at?: string | null;
+  created_at: string;
+}
+
 
 
