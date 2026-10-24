@@ -10,6 +10,7 @@ import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { PendingApprovalPage } from './pages/PendingApprovalPage';
 import { PatientDashboard } from './pages/dashboards/PatientDashboard';
+import { EmergencyHandoverPage } from './pages/patient/EmergencyHandoverPage';
 import { AshaDashboard } from './pages/dashboards/AshaDashboard';
 import { HospitalDashboard } from './pages/dashboards/HospitalDashboard';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
@@ -30,12 +31,20 @@ export function App() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/pending-approval" element={<PendingApprovalPage />} />
 
-          {/* Protected Role Dashboards */}
+          {/* Protected Role Dashboards & Emergency Routes */}
           <Route
             path="/patient/dashboard"
             element={
               <ProtectedRoute allowedRoles={['pregnant_woman']}>
                 <PatientDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/patient/emergency-handover"
+            element={
+              <ProtectedRoute allowedRoles={['pregnant_woman', 'asha_worker', 'hospital_coordinator']}>
+                <EmergencyHandoverPage />
               </ProtectedRoute>
             }
           />

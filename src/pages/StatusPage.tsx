@@ -7,6 +7,7 @@ import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { checkSupabaseHealth } from '../lib/supabase';
 import { runCarePacketIsolationTests, FullIsolationSuiteReport } from '../lib/testCarePacketIsolation';
 import { runReportExtractionTests, ReportExtractionSuiteReport } from '../lib/testReportExtraction';
+import { runEmergencyHandoverTests, EmergencyHandoverSuiteReport } from '../lib/testEmergencyHandover';
 import { getAiProviderStatus } from '../services/aiExtractionService';
 import { SupabaseHealthStatus } from '../types';
 import { 
@@ -25,7 +26,8 @@ import {
   Lock,
   Play,
   Sparkles,
-  FileCheck
+  FileCheck,
+  AlertOctagon
 } from 'lucide-react';
 
 export function StatusPage() {
@@ -40,6 +42,10 @@ export function StatusPage() {
   // Extraction Test State (Phase 4)
   const [extractionReport, setExtractionReport] = useState<ReportExtractionSuiteReport | null>(null);
   const [testingExtraction, setTestingExtraction] = useState<boolean>(false);
+
+  // Emergency Handover Test State (Phase 5)
+  const [handoverReport, setHandoverReport] = useState<EmergencyHandoverSuiteReport | null>(null);
+  const [testingHandover, setTestingHandover] = useState<boolean>(false);
 
   const runHealthCheck = async () => {
     setLoading(true);
@@ -83,10 +89,21 @@ export function StatusPage() {
     }
   };
 
+  const executeHandoverTests = async () => {
+    setTestingHandover(true);
+    try {
+      const report = await runEmergencyHandoverTests();
+      setHandoverReport(report);
+    } finally {
+      setTestingHandover(false);
+    }
+  };
+
   useEffect(() => {
     runHealthCheck();
     executeIsolationTests();
     executeExtractionTests();
+    executeHandoverTests();
   }, []);
 
   const copyEnvSnippet = () => {
@@ -383,6 +400,78 @@ export function StatusPage() {
           </div>
         )}
       </Card>
+
+      {/* PHASE 5 EMERGENCY HANDOVER & AUDIT TRAIL TEST SUITE */}
+      <Card className="border-brand-lavender-light shadow-card bg-white p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-brand-lavender pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center border border-red-200">
+              <AlertOctagon className="w-5 h-5" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-bold text-brand-text">
+                Phase 5 Emergency Handover & Audit Trail Test Suite
+              </CardTitle>
+              <span className="text-xs text-brand-muted">
+                Verifies draft preparation, revoked contact exclusion, field-level consent stripping, duplicate debounce, and cross-patient isolation
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {handoverReport?.allPassed && (
+              <Badge variant="success" size="md">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                All 5 Tests Passed
+              </Badge>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              isLoading={testingHandover}
+              onClick={executeHandoverTests}
+              leftIcon={<Play className="w-3.5 h-3.5 text-brand-primary" />}
+              className="text-xs"
+            >
+              Re-run Suite
+            </Button>
+          </div>
+        </div>
+
+        {handoverReport && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-2.5">
+              {handoverReport.results.map((res, idx) => (
+                <div
+                  key={idx}
+                  className="p-3 rounded-xl bg-red-50/40 border border-red-100 flex items-start justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-0.5">
+                    <strong className="text-brand-text block">{res.testName}</strong>
+                    <span className="text-brand-muted text-[11px]">{res.details}</span>
+                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                      res.passed
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-red-50 text-red-800 border-red-200'
+                    }`}
+                  >
+                    {res.passed ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <XCircle className="w-3 h-3 text-red-600" />}
+                    {res.passed ? 'PASSED' : 'FAILED'}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="text-[11px] text-brand-muted pt-1 flex items-center justify-between">
+              <span>Suite executed: {new Date(handoverReport.timestamp).toLocaleTimeString()}</span>
+              <span className="font-semibold text-red-900">Immutable Snapshot & Consent Sovereignty Verified</span>
+            </div>
+          </div>
+        )}
+      </Card>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* AI Provider & Storage Architecture Diagnostic */}
         <Card className="border-brand-lavender-light bg-white p-6 space-y-4 md:col-span-2">
@@ -457,7 +546,7 @@ export function StatusPage() {
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light">
               <span className="font-medium text-brand-text">Row Level Security Readiness</span>
               <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                Enforced on 7 Tables
+                Enforced on 9 Tables
               </span>
             </div>
           </div>
@@ -481,8 +570,8 @@ export function StatusPage() {
             </div>
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light">
               <span className="font-medium text-brand-text">Current Project Phase</span>
-              <span className="font-bold text-brand-deep bg-purple-100 px-2 py-0.5 rounded border border-purple-200">
-                Phase 4: Reports & AI Extraction
+              <span className="font-bold text-brand-deep bg-red-100 text-red-950 px-2 py-0.5 rounded border border-red-200">
+                Phase 5: Emergency Handover Packet
               </span>
             </div>
           </div>

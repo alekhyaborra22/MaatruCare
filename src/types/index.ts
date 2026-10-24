@@ -178,5 +178,75 @@ export interface ReportExtraction {
   updated_at?: string;
 }
 
+export type HandoverPacketStatus =
+  | 'draft'
+  | 'ready_for_review'
+  | 'created'
+  | 'shared'
+  | 'delivery_unconfirmed';
+
+export type SharingChannel =
+  | 'hospital_qr'
+  | 'sms_direct'
+  | 'simulated_test_handover';
+
+export interface HandoverConsentMetadata {
+  share_allergies: boolean;
+  share_conditions: boolean;
+  share_medications: boolean;
+  share_contacts: boolean;
+  share_reports: boolean;
+  consent_timestamp: string;
+}
+
+export interface HandoverSnapshotData {
+  patient_id: string;
+  patient_name: string;
+  blood_group: string;
+  pregnancy_week: number;
+  estimated_due_date: string;
+  symptoms: string[];
+  allergies: string[];
+  conditions: string[];
+  medications: string[];
+  emergency_contacts: {
+    name: string;
+    relationship: string;
+    phone_number: string;
+  }[];
+  recent_reports: {
+    id: string;
+    file_name: string;
+    document_type: string;
+  }[];
+  provenance_map: Record<string, DataProvenance>;
+  triage_urgency: 'critical' | 'urgent' | 'routine';
+  prepared_at: string;
+}
+
+export interface EmergencyHandoverPacket {
+  id: string;
+  patient_id: string;
+  status: HandoverPacketStatus;
+  snapshot_data: HandoverSnapshotData;
+  consent_metadata: HandoverConsentMetadata;
+  referral_id?: string | null;
+  sharing_channel?: SharingChannel | null;
+  shared_at?: string | null;
+  created_at: string;
+  created_by: string;
+  is_immutable: boolean;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  event_type: string;
+  actor_id: string;
+  patient_id: string;
+  resource_id: string;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
 
 

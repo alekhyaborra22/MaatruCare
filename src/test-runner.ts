@@ -1,9 +1,10 @@
 import { runCarePacketIsolationTests } from './lib/testCarePacketIsolation';
 import { runReportExtractionTests } from './lib/testReportExtraction';
+import { runEmergencyHandoverTests } from './lib/testEmergencyHandover';
 
 async function main() {
   console.log('================================================================');
-  console.log('       MAATRUCARE TEST HARNESS: PHASES 3 & 4 SUITES             ');
+  console.log('       MAATRUCARE TEST HARNESS: PHASES 3, 4 & 5 SUITES          ');
   console.log('================================================================\n');
 
   console.log('--- SUITE 1: PHASE 3 CROSS-PATIENT CARE PACKET ISOLATION ---');
@@ -22,9 +23,17 @@ async function main() {
   }
   console.log(`Phase 4 Result: ${phase4Report.allPassed ? 'ALL TESTS PASSED' : 'TESTS FAILED'}\n`);
 
-  const allPassed = phase3Report.allPassed && phase4Report.allPassed;
+  console.log('--- SUITE 3: PHASE 5 EMERGENCY HANDOVER & AUDIT TRAIL ---');
+  const phase5Report = await runEmergencyHandoverTests();
+  for (const res of phase5Report.results) {
+    const status = res.passed ? 'PASS' : 'FAIL';
+    console.log(`[${status}] ${res.testName}\n       -> ${res.details}`);
+  }
+  console.log(`Phase 5 Result: ${phase5Report.allPassed ? 'ALL TESTS PASSED' : 'TESTS FAILED'}\n`);
+
+  const allPassed = phase3Report.allPassed && phase4Report.allPassed && phase5Report.allPassed;
   console.log('================================================================');
-  console.log(`OVERALL RUNNER RESULT: ${allPassed ? 'ALL SUITES PASSED (10/10 TESTS)' : 'TESTS FAILED'}`);
+  console.log(`OVERALL RUNNER RESULT: ${allPassed ? 'ALL 3 SUITES PASSED (15/15 TESTS)' : 'TESTS FAILED'}`);
   console.log('================================================================');
 
   if (!allPassed) {

@@ -14,7 +14,8 @@ import {
   MedicalTimelineEntry, 
   DailyCheckin, 
   EmergencyContact,
-  PatientReport 
+  PatientReport,
+  EmergencyHandoverPacket 
 } from '../../types';
 import { 
   getPregnancyRecord, 
@@ -23,9 +24,12 @@ import {
   getEmergencyContacts 
 } from '../../services/carePacketService';
 import { fetchPatientReports } from '../../services/reportStorageService';
+import { getPatientHandoverPackets } from '../../services/handoverService';
 import { ReportUploadModal } from '../../components/reports/ReportUploadModal';
 import { ExtractionReviewModal } from '../../components/reports/ExtractionReviewModal';
 import { ReportCard } from '../../components/reports/ReportCard';
+import { EmergencyHandoverModal } from '../../components/handover/EmergencyHandoverModal';
+import { Link } from 'react-router-dom';
 import { 
   Heart, 
   AlertOctagon, 
@@ -33,7 +37,8 @@ import {
   ShieldCheck, 
   Layers,
   FileText,
-  UploadCloud
+  UploadCloud,
+  ArrowRight
 } from 'lucide-react';
 
 export function PatientDashboard() {
@@ -53,6 +58,8 @@ export function PatientDashboard() {
   // Modals for reports & extractions
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [reviewingReport, setReviewingReport] = useState<PatientReport | null>(null);
+  const [isHandoverModalOpen, setIsHandoverModalOpen] = useState(false);
+  const [handoverPackets, setHandoverPackets] = useState<EmergencyHandoverPacket[]>([]);
 
   // Active Section Tab
   const [activeTab, setActiveTab] = useState<'overview' | 'timeline' | 'checkin' | 'contacts' | 'reports' | 'referral'>('overview');
@@ -61,12 +68,13 @@ export function PatientDashboard() {
     async function loadPatientCarePacket() {
       setLoading(true);
       try {
-        const [record, timeline, checkins, contacts, reps] = await Promise.all([
+        const [record, timeline, checkins, contacts, reps, pkts] = await Promise.all([
           getPregnancyRecord(patientId),
           getTimelineEntries(patientId),
           getDailyCheckins(patientId),
           getEmergencyContacts(patientId),
           fetchPatientReports(patientId),
+          getPatientHandoverPackets(patientId),
         ]);
 
         setPregnancyRecord(record);
@@ -74,6 +82,7 @@ export function PatientDashboard() {
         setDailyCheckins(checkins);
         setEmergencyContacts(contacts);
         setReports(reps);
+        setHandoverPackets(pkts);
       } catch (err) {
         console.error('Error loading care packet:', err);
       } finally {
@@ -130,7 +139,7 @@ export function PatientDashboard() {
             size="md"
             leftIcon={<AlertOctagon className="w-4 h-4" />}
             className="font-bold shadow-lg shadow-red-950/20"
-            onClick={() => alert('Emergency Handover generation is scheduled for implementation in Phase 5.')}
+            onClick={() => setIsHandoverModalOpen(true)}
           >
             Emergency Handover
           </Button>
@@ -146,6 +155,27 @@ export function PatientDashboard() {
           </Button>
         </div>
       </div>
+
+      {/* Active Handover Status Banner if a packet exists */}
+      {handoverPackets.length > 0 && (
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2.5 text-red-950">
+            <AlertOctagon className="w-4 h-4 text-red-600 shrink-0" />
+            <span>
+              <strong>Active Emergency Handover Snapshot Ready:</strong> Packet #{handoverPackets[0].id.slice(0, 10)} generated ({handoverPackets[0].status.replace('_', ' ')}).
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/patient/emergency-handover"
+              className="font-bold text-red-700 hover:text-red-900 inline-flex items-center gap-1"
+            >
+              View Handover Portal
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* Navigation Pills for Care Packet Sub-Modules */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -365,6 +395,17 @@ export function PatientDashboard() {
           onExtractionConfirmed={handleExtractionConfirmed}
         />
       )}
+
+      {/* Emergency Handover Modal */}
+      <EmergencyHandoverModal
+        patientId={patientId}
+        patientName={profile?.full_name || 'Expectant Mother'}
+        isOpen={isHandoverModalOpen}
+        onClose={() => setIsHandoverModalOpen(false)}
+        onPacketCreated={(newPkt) => {
+          setHandoverPackets([newPkt, ...handoverPackets]);
+        }}
+      />
 
       {/* Security & RLS Compliance Notice */}
       <div className="p-4 rounded-2xl bg-white border border-brand-lavender-light shadow-card flex items-center justify-between text-xs text-brand-muted">
