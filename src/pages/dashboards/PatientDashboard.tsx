@@ -8,6 +8,7 @@ import { PregnancyOverviewCard } from '../../components/care-packet/PregnancyOve
 import { MedicalTimeline } from '../../components/care-packet/MedicalTimeline';
 import { DailyCheckinModule } from '../../components/care-packet/DailyCheckinModule';
 import { EmergencyContactsCard } from '../../components/care-packet/EmergencyContactsCard';
+import { TrustedContactsManager } from '../../components/trusted-contacts/TrustedContactsManager';
 import { DataProvenanceLegend } from '../../components/care-packet/DataProvenanceLegend';
 import { ReferralStageTracker } from '../../components/dashboard-preview/ReferralStageTracker';
 import { RequestReferralModal } from '../../components/referrals/RequestReferralModal';
@@ -358,14 +359,17 @@ export function PatientDashboard() {
             </div>
           )}
 
-          {/* TAB 4: CONTACTS & CONSENT */}
+          {/* TAB 4: TRUSTED CONTACTS & CONSENT */}
           {activeTab === 'contacts' && (
-            <div className="space-y-6">
-              <EmergencyContactsCard
-                contacts={emergencyContacts}
-                patientId={patientId}
-                onContactsUpdated={(updated) => setEmergencyContacts(updated)}
-              />
+            <div className="space-y-8">
+              <TrustedContactsManager patientId={patientId} />
+              <div className="pt-6 border-t border-brand-lavender-light">
+                <EmergencyContactsCard
+                  contacts={emergencyContacts}
+                  patientId={patientId}
+                  onContactsUpdated={(updated) => setEmergencyContacts(updated)}
+                />
+              </div>
             </div>
           )}
 

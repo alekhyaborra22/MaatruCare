@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from '../ui/Button';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { useNetworkSync } from '../../context/NetworkSyncContext';
 import { 
   HeartHandshake, 
   Menu, 
@@ -11,13 +13,18 @@ import {
   Layers, 
   ArrowRight,
   LogOut,
-  LayoutDashboard
+  LayoutDashboard,
+  Globe,
+  Wifi,
+  WifiOff
 } from 'lucide-react';
 
 export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
   const { user, profile, signOut } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
+  const { isOnline, syncStatus, simulateOfflineToggle } = useNetworkSync();
 
   const isStatusPage = location.pathname === '/status';
 
@@ -112,8 +119,47 @@ export function Navbar() {
             </Link>
           </nav>
 
-          {/* Action CTAs & Auth State */}
+          {/* Action CTAs, Language Switcher, Network Status & Auth State */}
           <div className="hidden sm:flex items-center gap-3">
+            {/* Honest Network Sync Status Pill */}
+            <button
+              onClick={() => simulateOfflineToggle()}
+              title={
+                isOnline
+                  ? 'Network Online (Click to test offline cache)'
+                  : 'Offline Mode Active (Click to reconnect network)'
+              }
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full border transition-all ${
+                isOnline
+                  ? syncStatus === 'online_syncing'
+                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                  : 'bg-rose-50 text-rose-700 border-rose-200 animate-pulse'
+              }`}
+            >
+              {isOnline ? (
+                <>
+                  <Wifi className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>{syncStatus === 'online_syncing' ? t('networkSyncing') : t('networkOnline')}</span>
+                </>
+              ) : (
+                <>
+                  <WifiOff className="w-3.5 h-3.5 text-rose-600" />
+                  <span>{t('networkOffline')}</span>
+                </>
+              )}
+            </button>
+
+            {/* Language Switcher Pill */}
+            <button
+              onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')}
+              title="Switch Language / भाषा बदलें"
+              className="flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-full border border-brand-lavender-hover bg-brand-lavender/60 text-brand-deep hover:bg-brand-lavender hover:scale-105 transition-all shadow-2xs"
+            >
+              <Globe className="w-3.5 h-3.5 text-brand-primary" />
+              <span>{language === 'en' ? 'हिं' : 'EN'}</span>
+            </button>
+
             {user ? (
               <div className="flex items-center gap-2">
                 <Link to={getDashboardPath()}>
@@ -175,6 +221,29 @@ export function Navbar() {
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div className="lg:hidden bg-white border-b border-brand-lavender-light px-4 pt-3 pb-6 space-y-3 shadow-lg animate-in slide-in-from-top-2">
+          {/* Mobile Language and Network Toggles */}
+          <div className="flex items-center justify-between pb-2 border-b border-brand-lavender-light">
+            <button
+              onClick={() => simulateOfflineToggle()}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border ${
+                isOnline
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-rose-50 text-rose-700 border-rose-200'
+              }`}
+            >
+              {isOnline ? <Wifi className="w-3.5 h-3.5 text-emerald-600" /> : <WifiOff className="w-3.5 h-3.5 text-rose-600" />}
+              <span>{isOnline ? t('networkOnline') : t('networkOffline')}</span>
+            </button>
+
+            <button
+              onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-full border border-brand-lavender-hover bg-brand-lavender/60 text-brand-deep"
+            >
+              <Globe className="w-3.5 h-3.5 text-brand-primary" />
+              <span>{language === 'en' ? 'हिंदी में देखें' : 'View in English'}</span>
+            </button>
+          </div>
+
           <div className="flex flex-col space-y-1">
             {user && (
               <div className="p-3 mb-2 rounded-xl bg-brand-lavender/60 border border-brand-lavender-light flex items-center justify-between">

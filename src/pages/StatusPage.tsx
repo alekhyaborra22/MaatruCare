@@ -10,6 +10,7 @@ import { runReportExtractionTests, ReportExtractionSuiteReport } from '../lib/te
 import { runEmergencyHandoverTests, EmergencyHandoverSuiteReport } from '../lib/testEmergencyHandover';
 import { runReferralEngineTests, ReferralEngineSuiteReport } from '../lib/testReferralEngine';
 import { runSlaEscalationTests, SlaEscalationSuiteReport } from '../lib/testSlaEscalation';
+import { runPhase8Tests, Phase8SuiteReport } from '../lib/testPhase8Workflows';
 import { getAiProviderStatus } from '../services/aiExtractionService';
 import { SupabaseHealthStatus } from '../types';
 import { 
@@ -29,7 +30,8 @@ import {
   FileCheck,
   AlertOctagon,
   Layers,
-  Clock
+  Clock,
+  Users
 } from 'lucide-react';
 
 export function StatusPage() {
@@ -56,6 +58,10 @@ export function StatusPage() {
   // SLA & Escalation Test State (Phase 7)
   const [slaReport, setSlaReport] = useState<SlaEscalationSuiteReport | null>(null);
   const [testingSla, setTestingSla] = useState<boolean>(false);
+
+  // ASHA Workspace, Trusted Contacts & Audit Test State (Phase 8)
+  const [phase8Report, setPhase8Report] = useState<Phase8SuiteReport | null>(null);
+  const [testingPhase8, setTestingPhase8] = useState<boolean>(false);
 
   const runHealthCheck = async () => {
     setLoading(true);
@@ -129,6 +135,16 @@ export function StatusPage() {
     }
   };
 
+  const executePhase8Tests = async () => {
+    setTestingPhase8(true);
+    try {
+      const report = await runPhase8Tests();
+      setPhase8Report(report);
+    } finally {
+      setTestingPhase8(false);
+    }
+  };
+
   useEffect(() => {
     runHealthCheck();
     executeIsolationTests();
@@ -136,6 +152,7 @@ export function StatusPage() {
     executeHandoverTests();
     executeReferralTests();
     executeSlaTests();
+    executePhase8Tests();
   }, []);
 
   const copyEnvSnippet = () => {
@@ -631,6 +648,78 @@ export function StatusPage() {
         )}
       </Card>
 
+      {/* PHASE 8 ASHA WORKSPACE, TRUSTED CONTACTS & AUDIT LOGS TEST SUITE */}
+      <Card className="border-brand-lavender-light shadow-card bg-white p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-brand-lavender pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-purple-700 text-white flex items-center justify-center shadow-xs">
+              <Users className="w-5 h-5" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-bold text-brand-text">
+                Suite 6: ASHA Workspace, Trusted Contacts & Security Audit (Phase 8)
+              </CardTitle>
+              <span className="text-xs text-brand-muted">
+                Verifies strict ASHA sector isolation, trusted contact PIN verification & zero medical access, granular permissions, immutable audit logs, and i18n
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {phase8Report?.allPassed && (
+              <Badge variant="success" size="md">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                All 5 Tests Passed
+              </Badge>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              isLoading={testingPhase8}
+              onClick={executePhase8Tests}
+              leftIcon={<Play className="w-3.5 h-3.5 text-brand-primary" />}
+              className="text-xs"
+            >
+              Re-run Suite
+            </Button>
+          </div>
+        </div>
+
+        {phase8Report && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-2.5">
+              {phase8Report.results.map((res, idx) => (
+                <div
+                  key={idx}
+                  className="p-3 rounded-xl bg-purple-50/40 border border-purple-100 flex items-start justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-0.5">
+                    <strong className="text-brand-text block">{res.testName}</strong>
+                    <span className="text-brand-muted text-[11px]">{res.details}</span>
+                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                      res.passed
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-red-50 text-red-800 border-red-200'
+                    }`}
+                  >
+                    {res.passed ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <XCircle className="w-3 h-3 text-red-600" />}
+                    {res.passed ? 'PASSED' : 'FAILED'}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="text-[11px] text-brand-muted pt-1 flex items-center justify-between">
+              <span>Suite executed: {new Date(phase8Report.timestamp).toLocaleTimeString()}</span>
+              <span className="font-semibold text-purple-950">ASHA Sector Isolation & Trusted Contacts Protected</span>
+            </div>
+          </div>
+        )}
+      </Card>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Phase 7 SLA Clocks & Escalation Diagnostics */}
         <Card className="border-brand-lavender-light bg-white p-6 space-y-4 md:col-span-2">
@@ -762,6 +851,45 @@ export function StatusPage() {
           </div>
         </Card>
 
+        {/* Phase 8 Community & Privacy Architecture Diagnostics */}
+        <Card className="border-brand-lavender-light bg-white p-6 space-y-4 md:col-span-2">
+          <CardTitle className="text-base font-bold text-brand-deep flex items-center justify-between">
+            <span className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-purple-700" />
+              ASHA Workspace, Trusted Contacts & Localization (Phase 8)
+            </span>
+            <Badge variant="success" size="sm">
+              Community Protection Active
+            </Badge>
+          </CardTitle>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div className="p-3 rounded-xl bg-purple-50/70 border border-purple-200 space-y-1">
+              <span className="font-semibold text-purple-950 block">ASHA Sector Isolation</span>
+              <span className="text-gray-700 block font-mono text-[11px]">asha_patient_assignments</span>
+              <span className="text-[11px] text-purple-800 font-medium">
+                Unassigned patient access denied (403)
+              </span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-purple-50/70 border border-purple-200 space-y-1">
+              <span className="font-semibold text-purple-950 block">Zero Medical Access Contacts</span>
+              <span className="text-gray-700 block font-mono text-[11px]">trusted_contacts</span>
+              <span className="text-[11px] text-emerald-700 font-medium">
+                Medical timeline & reports blocked
+              </span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-purple-50/70 border border-purple-200 space-y-1">
+              <span className="font-semibold text-purple-950 block">Bilingual & Offline Honesty</span>
+              <span className="text-gray-700 block">English & Hindi dictionaries</span>
+              <span className="text-[11px] text-purple-800 font-medium">
+                Zero fake delivery claims while offline
+              </span>
+            </div>
+          </div>
+        </Card>
+
         <Card className="border-brand-lavender-light bg-white p-6 space-y-4">
           <CardTitle className="text-base font-bold text-brand-deep flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
@@ -783,7 +911,7 @@ export function StatusPage() {
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light">
               <span className="font-medium text-brand-text">Row Level Security Readiness</span>
               <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                Enforced on 15 Tables
+                Enforced on 17 Tables
               </span>
             </div>
           </div>
@@ -807,8 +935,8 @@ export function StatusPage() {
             </div>
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light">
               <span className="font-medium text-brand-text">Current Project Phase</span>
-              <span className="font-bold text-amber-950 bg-amber-100 px-2 py-0.5 rounded border border-amber-300">
-                Phase 7: SLA Clocks & Escalation
+              <span className="font-bold text-purple-950 bg-purple-100 px-2 py-0.5 rounded border border-purple-300">
+                Phase 8: ASHA Workspace, Trusted Contacts, Audit & Language
               </span>
             </div>
           </div>

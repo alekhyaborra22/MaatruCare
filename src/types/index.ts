@@ -384,5 +384,86 @@ export interface EscalationSweepReport {
   timestamp: string;
 }
 
+// Phase 8: ASHA Workspace, Trusted Contacts, Audit & Language Types
+
+export interface AshaPatientAssignment {
+  id: string;
+  asha_worker_id: string;
+  patient_id: string;
+  assigned_sector: string;
+  status: 'active' | 'transferred' | 'inactive';
+  assigned_at: string;
+  created_at: string;
+  // Augmented UI fields
+  patient_name?: string;
+  patient_phone?: string;
+  gestational_week?: number;
+  high_risk_flags?: string[];
+  last_checkin_at?: string;
+}
+
+export type TrustedContactStatus = 'requested' | 'verified' | 'revoked';
+
+export interface TrustedContactPermissions {
+  notify_on_emergency: boolean;
+  notify_on_referral_update: boolean;
+  can_assist_transit: boolean;
+}
+
+export interface TrustedContactRecord {
+  id: string;
+  patient_id: string;
+  contact_name: string;
+  relationship: string;
+  phone_number: string;
+  status: TrustedContactStatus;
+  permissions: TrustedContactPermissions;
+  verification_code: string;
+  verified_at?: string | null;
+  revoked_at?: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
+export type SecurityAuditEventType =
+  | 'auth_login'
+  | 'consent_updated'
+  | 'record_updated'
+  | 'report_accessed'
+  | 'handover_created'
+  | 'referral_stage_advanced'
+  | 'referral_escalated'
+  | 'trusted_contact_invited'
+  | 'trusted_contact_verified'
+  | 'trusted_contact_revoked'
+  | 'home_visit_checkin';
+
+export interface SecurityAuditEvent {
+  id: string;
+  event_type: SecurityAuditEventType | string;
+  actor_id: string;
+  patient_id: string;
+  resource_id: string;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export type LanguageCode = 'en' | 'hi';
+
+export type SyncStatus = 'online_synced' | 'online_syncing' | 'offline_cached' | 'sync_failed';
+
+export interface AshaVisitCheckinParams {
+  patient_id: string;
+  asha_worker_id: string;
+  systolic_bp?: number;
+  diastolic_bp?: number;
+  weight_kg?: number;
+  fetal_heart_rate_bpm?: number;
+  fundal_height_cm?: number;
+  danger_signs_observed: string[];
+  notes?: string;
+  visit_date?: string;
+}
+
 
 

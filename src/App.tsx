@@ -1,5 +1,7 @@
 import { Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { LanguageProvider } from './context/LanguageContext';
+import { NetworkSyncProvider } from './context/NetworkSyncContext';
 import { Layout } from './components/layout/Layout';
 import { LandingPage } from './pages/LandingPage';
 import { StatusPage } from './pages/StatusPage';
@@ -17,8 +19,10 @@ import { ProtectedRoute } from './components/auth/ProtectedRoute';
 
 export function App() {
   return (
-    <AuthProvider>
-      <Layout>
+    <LanguageProvider>
+      <NetworkSyncProvider>
+        <AuthProvider>
+          <Layout>
         <Routes>
           {/* Public Routes */}
           <Route path="/" element={<LandingPage />} />
@@ -68,8 +72,10 @@ export function App() {
           {/* 404 Fallback */}
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
-      </Layout>
-    </AuthProvider>
+          </Layout>
+        </AuthProvider>
+      </NetworkSyncProvider>
+    </LanguageProvider>
   );
 }
 

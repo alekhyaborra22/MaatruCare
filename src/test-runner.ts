@@ -3,10 +3,11 @@ import { runReportExtractionTests } from './lib/testReportExtraction';
 import { runEmergencyHandoverTests } from './lib/testEmergencyHandover';
 import { runReferralEngineTests } from './lib/testReferralEngine';
 import { runSlaEscalationTests } from './lib/testSlaEscalation';
+import { runPhase8Tests } from './lib/testPhase8Workflows';
 
 async function main() {
   console.log('================================================================');
-  console.log('    MAATRUCARE TEST HARNESS: PHASES 3, 4, 5, 6 & 7 SUITES       ');
+  console.log('    MAATRUCARE TEST HARNESS: PHASES 3, 4, 5, 6, 7 & 8 SUITES   ');
   console.log('================================================================\n');
 
   console.log('--- SUITE 1: PHASE 3 CROSS-PATIENT CARE PACKET ISOLATION ---');
@@ -49,17 +50,26 @@ async function main() {
   }
   console.log(`Phase 7 Result: ${phase7Report.allPassed ? 'ALL TESTS PASSED' : 'TESTS FAILED'}\n`);
 
+  console.log('--- SUITE 6: PHASE 8 ASHA WORKSPACE, TRUSTED CONTACTS & AUDIT ---');
+  const phase8Report = await runPhase8Tests();
+  for (const res of phase8Report.results) {
+    const status = res.passed ? 'PASS' : 'FAIL';
+    console.log(`[${status}] ${res.testName}\n       -> ${res.details}`);
+  }
+  console.log(`Phase 8 Result: ${phase8Report.allPassed ? 'ALL TESTS PASSED' : 'TESTS FAILED'}\n`);
+
   const allPassed =
     phase3Report.allPassed &&
     phase4Report.allPassed &&
     phase5Report.allPassed &&
     phase6Report.allPassed &&
-    phase7Report.allPassed;
+    phase7Report.allPassed &&
+    phase8Report.allPassed;
 
   console.log('================================================================');
   console.log(
     `OVERALL RUNNER RESULT: ${
-      allPassed ? 'ALL 5 SUITES PASSED (25/25 TESTS)' : 'TESTS FAILED'
+      allPassed ? 'ALL 6 SUITES PASSED (30/30 TESTS)' : 'TESTS FAILED'
     }`
   );
   console.log('================================================================');
