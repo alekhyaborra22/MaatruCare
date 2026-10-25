@@ -26,6 +26,16 @@ export const MOCK_FACILITIES: AuthorizedFacility[] = [
     state: 'Maharashtra',
     emergency_phone: '+91 22 2600 0108',
     is_simulated: true,
+    latitude: 19.0760,
+    longitude: 72.8777,
+    approx_distance_km: 4.2,
+    maternity_capabilities: [
+      '24/7 Obstetric Specialist on Duty',
+      'Emergency C-Section Operating Theater',
+      'High-Dependency Maternity Bay (HDU)',
+      'Blood Bank (O- / B+ Emergency Stocks)',
+      'Neonatal Intensive Care Unit (NICU)'
+    ],
   },
   {
     id: 'fac-subdist-hosp-02',
@@ -35,6 +45,15 @@ export const MOCK_FACILITIES: AuthorizedFacility[] = [
     state: 'Maharashtra',
     emergency_phone: '+91 22 2600 0109',
     is_simulated: true,
+    latitude: 19.1136,
+    longitude: 72.8697,
+    approx_distance_km: 7.5,
+    maternity_capabilities: [
+      'First Referral Unit (FRU)',
+      'Acute Labor & Delivery Ward',
+      'Emergency Blood Storage Facility',
+      'Pediatric Resuscitation Team'
+    ],
   },
   {
     id: 'fac-chc-rural-03',
@@ -44,6 +63,14 @@ export const MOCK_FACILITIES: AuthorizedFacility[] = [
     state: 'Maharashtra',
     emergency_phone: '+91 22 2600 0110',
     is_simulated: true,
+    latitude: 19.1663,
+    longitude: 72.8526,
+    approx_distance_km: 12.1,
+    maternity_capabilities: [
+      'Primary Obstetric Triage Gate',
+      'Antenatal Acute Stabilization',
+      'Emergency Ambulance Transit Dispatch'
+    ],
   },
 ];
 
@@ -154,6 +181,7 @@ export async function requestReferral(params: {
   actorRole: string;
   notes?: string;
   patientName?: string;
+  metadata?: Record<string, unknown>;
 }): Promise<{ referral: ReferralRecord | null; error: string | null }> {
   // Prevent duplicate open referrals within 30 seconds
   const now = Date.now();
@@ -185,6 +213,7 @@ export async function requestReferral(params: {
     updated_at: new Date().toISOString(),
     patient_name: params.patientName || 'Expectant Mother',
     facility_name: facility?.name || 'Authorized Hospital',
+    metadata: params.metadata || {},
   };
 
   const initialEvent: ReferralEventRecord = {
@@ -198,6 +227,7 @@ export async function requestReferral(params: {
     metadata: {
       triage_priority: params.triagePriority,
       urgency_reason: params.urgencyReason,
+      ...(params.metadata || {}),
     },
     created_at: new Date().toISOString(),
   };

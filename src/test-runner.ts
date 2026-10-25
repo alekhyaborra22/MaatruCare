@@ -6,10 +6,11 @@ import { runSlaEscalationTests } from './lib/testSlaEscalation';
 import { runPhase8Tests } from './lib/testPhase8Workflows';
 import { runEndToEndJourneyTests } from './lib/testEndToEndJourney';
 import { runSecurityAndIntegrityTests } from './lib/testSecurityAndIntegrity';
+import { runOneTapEmergencyTests } from './lib/testOneTapEmergency';
 
 async function main() {
   console.log('================================================================');
-  console.log('   MAATRUCARE MASTER TEST HARNESS: ALL PHASES & SUITES (1 - 8)   ');
+  console.log('   MAATRUCARE MASTER TEST HARNESS: ALL SUITES (1 - 9)            ');
   console.log('================================================================\n');
 
   console.log('--- SUITE 1: PHASE 3 CROSS-PATIENT CARE PACKET ISOLATION ---');
@@ -76,6 +77,14 @@ async function main() {
   }
   console.log(`Phase 9 Security/Integrity Result: ${secReport.allPassed ? 'ALL TESTS PASSED' : 'TESTS FAILED'}\n`);
 
+  console.log('--- SUITE 9: ONE-TAP AUTOMATIC EMERGENCY RESPONSE & COORDINATION ---');
+  const oneTapReport = await runOneTapEmergencyTests();
+  for (const res of oneTapReport.results) {
+    const status = res.passed ? 'PASS' : 'FAIL';
+    console.log(`[${status}] ${res.testName}\n       -> ${res.details}`);
+  }
+  console.log(`One-Tap Emergency Result: ${oneTapReport.allPassed ? 'ALL TESTS PASSED' : 'TESTS FAILED'}\n`);
+
   const totalTests =
     phase3Report.results.length +
     phase4Report.results.length +
@@ -84,7 +93,8 @@ async function main() {
     phase7Report.results.length +
     phase8Report.results.length +
     e2eReport.results.length +
-    secReport.results.length;
+    secReport.results.length +
+    oneTapReport.results.length;
 
   const passedTests =
     phase3Report.results.filter((r) => r.passed).length +
@@ -94,7 +104,8 @@ async function main() {
     phase7Report.results.filter((r) => r.passed).length +
     phase8Report.results.filter((r) => r.passed).length +
     e2eReport.results.filter((r) => r.passed).length +
-    secReport.results.filter((r) => r.passed).length;
+    secReport.results.filter((r) => r.passed).length +
+    oneTapReport.results.filter((r) => r.passed).length;
 
   const allPassed =
     phase3Report.allPassed &&
@@ -104,12 +115,13 @@ async function main() {
     phase7Report.allPassed &&
     phase8Report.allPassed &&
     e2eReport.allPassed &&
-    secReport.allPassed;
+    secReport.allPassed &&
+    oneTapReport.allPassed;
 
   console.log('================================================================');
   console.log(
     `OVERALL RUNNER RESULT: ${
-      allPassed ? `ALL 8 SUITES PASSED (${passedTests}/${totalTests} TESTS)` : 'TESTS FAILED'
+      allPassed ? `ALL 9 SUITES PASSED (${passedTests}/${totalTests} TESTS)` : 'TESTS FAILED'
     }`
   );
   console.log('================================================================');

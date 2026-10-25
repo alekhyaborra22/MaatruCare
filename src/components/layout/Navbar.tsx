@@ -88,12 +88,6 @@ export function Navbar() {
               6-Stage Referral
             </button>
             <button
-              onClick={() => scrollToSection('#features')}
-              className="px-3 py-2 text-sm font-medium text-brand-muted hover:text-brand-deep hover:bg-brand-lavender rounded-lg transition-colors"
-            >
-              Features
-            </button>
-            <button
               onClick={() => scrollToSection('#who-its-for')}
               className="px-3 py-2 text-sm font-medium text-brand-muted hover:text-brand-deep hover:bg-brand-lavender rounded-lg transition-colors"
             >
@@ -271,12 +265,6 @@ export function Navbar() {
             >
               <Layers className="w-4 h-4 text-brand-primary" />
               6-Stage Closed Loop
-            </button>
-            <button
-              onClick={() => scrollToSection('#features')}
-              className="text-left px-3 py-2.5 text-base font-medium text-brand-text hover:bg-brand-lavender rounded-lg"
-            >
-              Features
             </button>
             <button
               onClick={() => scrollToSection('#who-its-for')}

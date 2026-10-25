@@ -272,6 +272,10 @@ export interface AuthorizedFacility {
   state: string;
   emergency_phone: string;
   is_simulated: boolean;
+  latitude?: number;
+  longitude?: number;
+  approx_distance_km?: number;
+  maternity_capabilities?: string[];
   created_at?: string;
 }
 
@@ -292,6 +296,7 @@ export interface ReferralRecord {
   facility_name?: string;
   sla_status?: SlaStatus;
   last_escalated_at?: string | null;
+  metadata?: Record<string, unknown>;
 }
 
 export interface ReferralEventRecord {
@@ -463,6 +468,63 @@ export interface AshaVisitCheckinParams {
   danger_signs_observed: string[];
   notes?: string;
   visit_date?: string;
+}
+
+// One-Tap Automatic Emergency Response Types
+export type DeviceLocationStatus =
+  | 'capturing'
+  | 'captured'
+  | 'permission_denied'
+  | 'unavailable'
+  | 'timeout'
+  | 'unsupported';
+
+export interface DeviceLocationData {
+  latitude: number | null;
+  longitude: number | null;
+  accuracyMeters: number | null;
+  capturedAt: string | null;
+  status: DeviceLocationStatus;
+  fallbackText: string;
+  mapLink?: string;
+}
+
+export interface ContactNotificationDispatch {
+  contactName: string;
+  relationship: string;
+  phoneNumber: string;
+  notificationStatus: 'sent_via_gateway' | 'logged_without_external_gateway' | 'skipped_no_consent';
+  channel: 'sms' | 'whatsapp' | 'in_app';
+  timestamp: string;
+  deliveryNotice: string;
+  messageBody?: string;
+  statusPageUrl?: string;
+}
+
+export type EmergencySubActionStatus = 'succeeded' | 'failed' | 'pending';
+
+export interface EmergencyActionItem {
+  id: string;
+  name: string;
+  status: EmergencySubActionStatus;
+  details: string;
+  timestamp: string;
+}
+
+export interface OneTapEmergencyResponseState {
+  isActive: boolean;
+  activatedAt: string;
+  patientId: string;
+  patientName: string;
+  handoverPacket: EmergencyHandoverPacket | null;
+  referral: ReferralRecord | null;
+  selectedFacility: AuthorizedFacility | null;
+  location: DeviceLocationData;
+  notifiedContacts: ContactNotificationDispatch[];
+  actionItems: EmergencyActionItem[];
+  coordinatorNotified: boolean;
+  ashaNotified: boolean;
+  statusMessage: string;
 }
 
 

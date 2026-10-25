@@ -48,8 +48,8 @@ export function Footer() {
                 </a>
               </li>
               <li>
-                <a href="#features" className="hover:text-white transition-colors">
-                  Data Provenance Model
+                <a href="#privacy" className="hover:text-white transition-colors">
+                  Data Provenance & Privacy
                 </a>
               </li>
             </ul>

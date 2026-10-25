@@ -1,48 +1,39 @@
 import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
-import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
-import { DashboardPreview } from '../components/dashboard-preview/DashboardPreview';
-import { 
-  ArrowRight, 
-  FileText, 
-  AlertOctagon, 
-  Layers, 
-  ShieldCheck, 
-  Users, 
-  Clock, 
-  Sparkles, 
-  CheckCircle2, 
-  Lock, 
-  Eye, 
-  Stethoscope, 
-  Activity,
+import { Card } from '../components/ui/Card';
+import {
+  ArrowRight,
   Heart,
-  Building2
+  FileText,
+  AlertOctagon,
+  Layers,
+  ShieldCheck,
+  Building2,
+  Stethoscope,
+  Lock,
+  Activity,
+  CheckCircle2,
 } from 'lucide-react';
 
 export function LandingPage() {
-  const scrollTo = (id: string) => {
-    const elem = document.querySelector(id);
-    if (elem) {
-      elem.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
 
   return (
-    <div className="space-y-20 sm:space-y-28 pb-20">
-      {/* HERO SECTION */}
+    <div className="space-y-24 sm:space-y-32 pb-24">
+      {/* ============================================================== */}
+      {/* HERO SECTION                                                   */}
+      {/* ============================================================== */}
       <section className="relative pt-12 sm:pt-20 lg:pt-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
         <div className="text-center max-w-3xl mx-auto space-y-6">
           {/* Pill Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-brand-lavender-light shadow-sm text-xs font-semibold text-brand-deep">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-brand-lavender-light shadow-2xs text-xs font-semibold text-brand-deep">
             <span className="w-2 h-2 rounded-full bg-brand-primary animate-ping" />
-            <span>Maternal Healthcare Coordination Platform</span>
+            <span>Maternal Healthcare Coordination</span>
             <span className="text-brand-lavender-hover">|</span>
-            <span className="text-brand-primary font-bold">Hackathon Prototype</span>
+            <span className="text-brand-primary font-bold">Closed-Loop Care</span>
           </div>
 
-          {/* Exact Required Headline */}
+          {/* Headline */}
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-brand-text tracking-tight leading-[1.15]">
             No pregnant woman should arrive at a hospital as a{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-primary via-purple-600 to-brand-deep underline decoration-brand-lavender-light underline-offset-8">
@@ -50,345 +41,235 @@ export function LandingPage() {
             </span>
           </h1>
 
-          {/* Exact Required Description */}
+          {/* Subtitle */}
           <p className="text-lg sm:text-xl text-brand-muted max-w-2xl mx-auto leading-relaxed font-normal">
-            Your pregnancy information, emergency handover and referral follow-up — connected in one place.
+            Your pregnancy care records, emergency triage handover, and 6-stage hospital referral follow-up — united in one sovereign platform.
           </p>
 
           {/* Action CTAs */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
-            <button
-              onClick={() => scrollTo('#preview')}
-              className="w-full sm:w-auto"
-            >
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+            <Link to="/register" className="w-full sm:w-auto">
               <Button
                 variant="primary"
                 size="lg"
-                className="w-full sm:w-auto shadow-md hover:shadow-xl hover:shadow-brand-primary/25"
+                className="w-full sm:w-auto shadow-md hover:shadow-xl font-bold"
                 rightIcon={<ArrowRight className="w-5 h-5" />}
               >
                 Get Started
               </Button>
-            </button>
+            </Link>
 
-            <button
-              onClick={() => scrollTo('#concepts')}
-              className="w-full sm:w-auto"
-            >
+            <Link to="/login" className="w-full sm:w-auto">
               <Button
                 variant="outline"
                 size="lg"
-                className="w-full sm:w-auto"
+                className="w-full sm:w-auto font-bold bg-white"
               >
-                Explore How It Works
+                Sign In to Portal
               </Button>
-            </button>
+            </Link>
           </div>
 
           {/* Trust Highlights */}
           <div className="pt-6 flex flex-wrap items-center justify-center gap-6 text-xs text-brand-muted">
             <div className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-brand-success" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
               <span>Six-Stage Closed-Loop Referrals</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-brand-success" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
               <span>Verifiable Clinical Provenance</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-brand-success" />
-              <span>Granular Field-Level Consent</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <span>Field-Level Patient Consent</span>
             </div>
           </div>
         </div>
+      </section>
 
-        {/* REALISTIC DASHBOARD PREVIEW */}
-        <div className="mt-14 sm:mt-18">
-          <div className="text-center mb-4">
-            <span className="text-xs font-bold uppercase tracking-wider text-brand-muted">
-              Interactive Component Preview (Live UI)
+      {/* ============================================================== */}
+      {/* SECTION 1: WHY AN ALERT ALONE IS NOT CARE                      */}
+      {/* ============================================================== */}
+      <section id="referral-flow" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-24">
+        <div className="bg-gradient-to-br from-brand-deep to-[#36225B] text-white rounded-3xl p-8 sm:p-14 shadow-xl space-y-10">
+          <div className="max-w-3xl space-y-3">
+            <span className="text-xs uppercase font-extrabold tracking-wider text-brand-lavender-light bg-white/10 px-3 py-1 rounded-full">
+              Core Principle
             </span>
+            <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
+              &ldquo;An alert is not care. MaatruCare makes sure the care actually happens.&rdquo;
+            </h2>
+            <p className="text-brand-lavender text-sm sm:text-base leading-relaxed">
+              Standard healthcare platforms consider a referral complete the moment an automated SMS is sent. MaatruCare strictly enforces a verifiable 6-stage lifecycle with auditable timestamps, ensuring no mother is lost during transit.
+            </p>
           </div>
-          <DashboardPreview />
+
+          {/* 6 Sequential Stages Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="bg-white/10 backdrop-blur-xs p-6 rounded-2xl border border-white/10 space-y-2">
+              <div className="w-8 h-8 rounded-lg bg-white text-brand-deep flex items-center justify-center font-black text-sm">
+                1
+              </div>
+              <h3 className="font-bold text-base text-white">Help Requested</h3>
+              <p className="text-xs text-brand-lavender leading-relaxed">
+                Emergency or transfer assistance initiated by mother or ASHA worker with immediate symptoms noted.
+              </p>
+            </div>
+
+            <div className="bg-white/10 backdrop-blur-xs p-6 rounded-2xl border border-white/10 space-y-2">
+              <div className="w-8 h-8 rounded-lg bg-white text-brand-deep flex items-center justify-center font-black text-sm">
+                2
+              </div>
+              <h3 className="font-bold text-base text-white">Hospital Acknowledged</h3>
+              <p className="text-xs text-brand-lavender leading-relaxed">
+                Tertiary triage coordinator confirms bed readiness and allocates an HDU bay prior to patient arrival.
+              </p>
+            </div>
+
+            <div className="bg-white/10 backdrop-blur-xs p-6 rounded-2xl border border-white/10 space-y-2">
+              <div className="w-8 h-8 rounded-lg bg-white text-brand-deep flex items-center justify-center font-black text-sm">
+                3
+              </div>
+              <h3 className="font-bold text-base text-white">Patient Contacted</h3>
+              <p className="text-xs text-brand-lavender leading-relaxed">
+                Direct phone or digital contact established with transit team to verify live ETA and maternal stability.
+              </p>
+            </div>
+
+            <div className="bg-white/10 backdrop-blur-xs p-6 rounded-2xl border border-white/10 space-y-2">
+              <div className="w-8 h-8 rounded-lg bg-white text-brand-deep flex items-center justify-center font-black text-sm">
+                4
+              </div>
+              <h3 className="font-bold text-base text-white">Arrival Recorded</h3>
+              <p className="text-xs text-brand-lavender leading-relaxed">
+                Physical gate reception verified with triage nurse or escort credentials. Zero fabricated arrival claims.
+              </p>
+            </div>
+
+            <div className="bg-white/10 backdrop-blur-xs p-6 rounded-2xl border border-white/10 space-y-2">
+              <div className="w-8 h-8 rounded-lg bg-white text-brand-deep flex items-center justify-center font-black text-sm">
+                5
+              </div>
+              <h3 className="font-bold text-base text-white">Care Status Updated</h3>
+              <p className="text-xs text-brand-lavender leading-relaxed">
+                Treatment condition, stabilization notes, or labor ward admission documented by clinicians.
+              </p>
+            </div>
+
+            <div className="bg-white/10 backdrop-blur-xs p-6 rounded-2xl border border-brand-primary/60 space-y-2 ring-2 ring-brand-primary/50">
+              <div className="flex items-center justify-between">
+                <div className="w-8 h-8 rounded-lg bg-brand-primary text-white flex items-center justify-center font-black text-sm">
+                  6
+                </div>
+                <span className="text-[10px] bg-brand-primary px-2 py-0.5 rounded-full font-bold">Mandatory</span>
+              </div>
+              <h3 className="font-bold text-base text-white">Follow-up Assigned</h3>
+              <p className="text-xs text-brand-lavender leading-relaxed">
+                Referral only marked completed after locking in a named community health worker, required action, and due date.
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* THREE CENTRAL PRODUCT CONCEPTS */}
+      {/* ============================================================== */}
+      {/* SECTION 2: THREE SOVEREIGN PILLARS                             */}
+      {/* ============================================================== */}
       <section id="concepts" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-24">
         <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
           <Badge variant="primary" size="md">
-            The Three Pillars
+            Architectural Foundation
           </Badge>
           <h2 className="text-3xl font-extrabold text-brand-text tracking-tight">
-            Built for Continuity of Maternal Care
+            Built for Maternal Health Continuity
           </h2>
           <p className="text-base text-brand-muted">
-            Three foundational architectural modules working synchronously to eliminate clinical blindspots.
+            Three foundational modules working synchronously to eliminate clinical blindspots.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Concept 1: Pregnancy Care Packet */}
-          <Card className="bg-white border-brand-lavender-light shadow-card p-8 flex flex-col justify-between hoverEffect">
+          {/* Pillar 1 */}
+          <Card className="bg-white border-brand-lavender-light shadow-sm p-8 flex flex-col justify-between space-y-6 hover:border-brand-primary/40 transition-all">
             <div className="space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-brand-lavender text-brand-primary flex items-center justify-center">
+              <div className="w-14 h-14 rounded-2xl bg-brand-lavender text-brand-primary flex items-center justify-center shadow-2xs">
                 <FileText className="w-7 h-7" />
               </div>
               <h3 className="text-xl font-bold text-brand-deep">
                 1. Pregnancy Care Packet
               </h3>
-              <p className="text-sm text-brand-muted leading-relaxed">
-                A single, comprehensive digital care profile uniting antenatal visit records, vitals, prescriptions, and daily check-ins.
+              <p className="text-xs sm:text-sm text-brand-muted leading-relaxed">
+                A single digital care profile uniting antenatal visit records, vitals, prescriptions, and daily check-ins with clear clinical provenance.
               </p>
               <ul className="space-y-2 text-xs text-brand-text pt-2">
                 <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-brand-success shrink-0 mt-0.5" />
-                  <span><strong>Data Provenance:</strong> Clearly tags data as patient-confirmed, AI-extracted, or uncertain.</span>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span><strong>Data Provenance:</strong> Every field is labeled as patient-confirmed, AI-extracted, or uncertain.</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-brand-success shrink-0 mt-0.5" />
-                  <span><strong>Living Timeline:</strong> Records each trimester milestone and clinical consultation.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-brand-success shrink-0 mt-0.5" />
-                  <span><strong>Self-Correction:</strong> Mothers can review and flag discrepancies directly.</span>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span><strong>Living Timeline:</strong> Records trimester milestones and antenatal consultations.</span>
                 </li>
               </ul>
             </div>
-
-            <div className="mt-6 pt-4 border-t border-brand-lavender text-xs font-semibold text-brand-primary">
-              Standardized Clinical Summary &rarr;
-            </div>
           </Card>
 
-          {/* Concept 2: Emergency Handover */}
-          <Card className="bg-white border-brand-lavender-light shadow-card p-8 flex flex-col justify-between hoverEffect">
+          {/* Pillar 2 */}
+          <Card className="bg-white border-brand-lavender-light shadow-sm p-8 flex flex-col justify-between space-y-6 hover:border-brand-primary/40 transition-all">
             <div className="space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-red-50 text-brand-emergency flex items-center justify-center">
+              <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center shadow-2xs">
                 <AlertOctagon className="w-7 h-7" />
               </div>
               <h3 className="text-xl font-bold text-brand-deep">
                 2. Emergency Handover
               </h3>
-              <p className="text-sm text-brand-muted leading-relaxed">
-                Instant immutable handover snapshot created in seconds when danger signs occur, tailored for ambulance staff and triage desks.
+              <p className="text-xs sm:text-sm text-brand-muted leading-relaxed">
+                Instant immutable handover snapshot created in seconds when danger signs occur, tailored for ambulance staff and triage reception.
               </p>
               <ul className="space-y-2 text-xs text-brand-text pt-2">
                 <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-brand-emergency shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <span><strong>Critical Vitals & Flags:</strong> Highlights blood group, severe allergies, and recent lab results.</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-brand-emergency shrink-0 mt-0.5" />
-                  <span><strong>Consent-Guarded:</strong> Only shares what the patient has authorized.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-brand-emergency shrink-0 mt-0.5" />
-                  <span><strong>Zero Confusion:</strong> Prevents emergency triage teams from repeating critical questions during transit.</span>
+                  <CheckCircle2 className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span><strong>QR Triage Pass:</strong> Instant admission scan prevents repeating questions during transit.</span>
                 </li>
               </ul>
             </div>
-
-            <div className="mt-6 pt-4 border-t border-brand-lavender text-xs font-semibold text-brand-emergency">
-              Rapid Triage Readiness &rarr;
-            </div>
           </Card>
 
-          {/* Concept 3: Closed-Loop Referral Tracking */}
-          <Card className="bg-white border-brand-lavender-light shadow-card p-8 flex flex-col justify-between hoverEffect">
+          {/* Pillar 3 */}
+          <Card className="bg-white border-brand-lavender-light shadow-sm p-8 flex flex-col justify-between space-y-6 hover:border-brand-primary/40 transition-all">
             <div className="space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-purple-50 text-brand-deep flex items-center justify-center">
+              <div className="w-14 h-14 rounded-2xl bg-purple-50 text-brand-deep flex items-center justify-center shadow-2xs">
                 <Layers className="w-7 h-7" />
               </div>
               <h3 className="text-xl font-bold text-brand-deep">
-                3. Closed-Loop Tracking
+                3. Closed-Loop Referral
               </h3>
-              <p className="text-sm text-brand-muted leading-relaxed">
+              <p className="text-xs sm:text-sm text-brand-muted leading-relaxed">
                 Referral coordination governed by a strict 6-stage lifecycle. An alert alone is never considered a completed referral.
               </p>
               <ul className="space-y-2 text-xs text-brand-text pt-2">
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" />
-                  <span><strong>6 Explicit Stages:</strong> From help requested to follow-up assignment.</span>
+                  <span><strong>SLA Safety Clocks:</strong> Detects stalled referrals before timing breaches become fatal.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" />
                   <span><strong>Mandatory Ownership:</strong> Requires named follow-up owner before closure.</span>
                 </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" />
-                  <span><strong>SLA & Escalation:</strong> Detects stalled referrals before delays turn fatal.</span>
-                </li>
               </ul>
             </div>
-
-            <div className="mt-6 pt-4 border-t border-brand-lavender text-xs font-semibold text-brand-deep">
-              Full Accountability Cycle &rarr;
-            </div>
           </Card>
         </div>
       </section>
 
-      {/* 6-STAGE REFERRAL DETAILED BREAKDOWN */}
-      <section id="referral-flow" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-24">
-        <div className="bg-gradient-to-br from-brand-deep to-[#36225B] text-white rounded-3xl p-8 sm:p-12 shadow-xl">
-          <div className="max-w-3xl space-y-4 mb-10">
-            <span className="text-xs uppercase font-bold tracking-wider text-brand-lavender-light bg-white/10 px-3 py-1 rounded-full">
-              Core Product Differentiator
-            </span>
-            <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
-              Why an Alert Alone Is Not a Referral
-            </h2>
-            <p className="text-brand-lavender text-sm sm:text-base leading-relaxed">
-              Standard healthcare systems stop at sending an SMS alert. MaatruCare strictly enforces all 6 stages with auditable timestamps, preventing pregnant mothers from falling through the cracks during transit.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div className="bg-white/10 backdrop-blur-sm p-5 rounded-2xl border border-white/10 space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-white text-brand-deep flex items-center justify-center font-bold text-sm">
-                1
-              </div>
-              <h4 className="font-bold text-base text-white">Help Requested</h4>
-              <p className="text-xs text-brand-lavender leading-relaxed">
-                Emergency or transfer assistance initiated by the patient or ASHA worker with immediate symptoms noted.
-              </p>
-            </div>
-
-            <div className="bg-white/10 backdrop-blur-sm p-5 rounded-2xl border border-white/10 space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-white text-brand-deep flex items-center justify-center font-bold text-sm">
-                2
-              </div>
-              <h4 className="font-bold text-base text-white">Hospital Acknowledged</h4>
-              <p className="text-xs text-brand-lavender leading-relaxed">
-                Tertiary facility triage coordinator acknowledges receipt and prepares clinical staff and bed allocation.
-              </p>
-            </div>
-
-            <div className="bg-white/10 backdrop-blur-sm p-5 rounded-2xl border border-white/10 space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-white text-brand-deep flex items-center justify-center font-bold text-sm">
-                3
-              </div>
-              <h4 className="font-bold text-base text-white">Patient Contacted</h4>
-              <p className="text-xs text-brand-lavender leading-relaxed">
-                Direct verbal or digital contact established with patient or escort in transit to confirm ETA and status.
-              </p>
-            </div>
-
-            <div className="bg-white/10 backdrop-blur-sm p-5 rounded-2xl border border-white/10 space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-white text-brand-deep flex items-center justify-center font-bold text-sm">
-                4
-              </div>
-              <h4 className="font-bold text-base text-white">Arrival Recorded</h4>
-              <p className="text-xs text-brand-lavender leading-relaxed">
-                Verified in-person gate entry and triage reception recorded by hospital staff. No fabricated confirmations.
-              </p>
-            </div>
-
-            <div className="bg-white/10 backdrop-blur-sm p-5 rounded-2xl border border-white/10 space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-white text-brand-deep flex items-center justify-center font-bold text-sm">
-                5
-              </div>
-              <h4 className="font-bold text-base text-white">Care Status Updated</h4>
-              <p className="text-xs text-brand-lavender leading-relaxed">
-                Treatment milestones, stabilization notes, and admission status documented by authorized clinicians.
-              </p>
-            </div>
-
-            <div className="bg-white/10 backdrop-blur-sm p-5 rounded-2xl border border-brand-primary/60 space-y-2 ring-2 ring-brand-primary/40">
-              <div className="w-8 h-8 rounded-lg bg-brand-primary text-white flex items-center justify-center font-bold text-sm">
-                6
-              </div>
-              <div className="flex items-center justify-between">
-                <h4 className="font-bold text-base text-white">Follow-up Assigned</h4>
-                <span className="text-[10px] bg-brand-primary px-2 py-0.5 rounded font-bold">Mandatory</span>
-              </div>
-              <p className="text-xs text-brand-lavender leading-relaxed">
-                Referral is only marked complete after recording a named follow-up owner, required next action, and target due date.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* FEATURES SECTION */}
-      <section id="features" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-24">
-        <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
-          <Badge variant="secondary" size="md">
-            Platform Capabilities
-          </Badge>
-          <h2 className="text-3xl font-extrabold text-brand-text tracking-tight">
-            Designed for the Realities of Healthcare Delivery
-          </h2>
-          <p className="text-base text-brand-muted">
-            Engineered to bridge community health workers and tertiary hospital teams seamlessly.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <Card className="bg-white border-brand-lavender-light p-6 space-y-3 shadow-card hoverEffect">
-            <div className="w-10 h-10 rounded-xl bg-brand-lavender text-brand-primary flex items-center justify-center">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <h4 className="font-bold text-base text-brand-text">Verifiable Data Provenance</h4>
-            <p className="text-xs text-brand-muted leading-relaxed">
-              Every medical field explicitly displays whether it was patient-confirmed, AI-extracted, or marked uncertain. No blind data overwrites.
-            </p>
-          </Card>
-
-          <Card className="bg-white border-brand-lavender-light p-6 space-y-3 shadow-card hoverEffect">
-            <div className="w-10 h-10 rounded-xl bg-brand-lavender text-brand-primary flex items-center justify-center">
-              <Clock className="w-5 h-5" />
-            </div>
-            <h4 className="font-bold text-base text-brand-text">SLA Clocks & Stalled Escalation</h4>
-            <p className="text-xs text-brand-muted leading-relaxed">
-              Configurable duration thresholds alert coordinators if acknowledgement, transit, or care updates stall past safe windows.
-            </p>
-          </Card>
-
-          <Card className="bg-white border-brand-lavender-light p-6 space-y-3 shadow-card hoverEffect">
-            <div className="w-10 h-10 rounded-xl bg-brand-lavender text-brand-primary flex items-center justify-center">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <h4 className="font-bold text-base text-brand-text">Granular Field-Level Consent</h4>
-            <p className="text-xs text-brand-muted leading-relaxed">
-              Expectant mothers maintain full control over which clinical records, contacts, and notes are shared during non-emergency and emergency contexts.
-            </p>
-          </Card>
-
-          <Card className="bg-white border-brand-lavender-light p-6 space-y-3 shadow-card hoverEffect">
-            <div className="w-10 h-10 rounded-xl bg-brand-lavender text-brand-primary flex items-center justify-center">
-              <Users className="w-5 h-5" />
-            </div>
-            <h4 className="font-bold text-base text-brand-text">ASHA / ANM Workspace</h4>
-            <p className="text-xs text-brand-muted leading-relaxed">
-              Field health workers manage assigned mothers, record home visit check-ins, organize reports, and trigger assisted hospital referrals.
-            </p>
-          </Card>
-
-          <Card className="bg-white border-brand-lavender-light p-6 space-y-3 shadow-card hoverEffect">
-            <div className="w-10 h-10 rounded-xl bg-brand-lavender text-brand-primary flex items-center justify-center">
-              <Building2 className="w-5 h-5" />
-            </div>
-            <h4 className="font-bold text-base text-brand-text">Facility Coordination Queue</h4>
-            <p className="text-xs text-brand-muted leading-relaxed">
-              Hospital coordinators view incoming referrals, assign triage bays, communicate with transit teams, and lock in post-care follow-up owners.
-            </p>
-          </Card>
-
-          <Card className="bg-white border-brand-lavender-light p-6 space-y-3 shadow-card hoverEffect">
-            <div className="w-10 h-10 rounded-xl bg-brand-lavender text-brand-primary flex items-center justify-center">
-              <Lock className="w-5 h-5" />
-            </div>
-            <h4 className="font-bold text-base text-brand-text">Backend-Enforced Authorization</h4>
-            <p className="text-xs text-brand-muted leading-relaxed">
-              Security is enforced at the database layer via PostgreSQL Row-Level Security (RLS). UI hiding is never considered security.
-            </p>
-          </Card>
-        </div>
-      </section>
-
-      {/* WHO IT'S FOR SECTION */}
+      {/* ============================================================== */}
+      {/* SECTION 3: WHO MAATRUCARE SERVES                               */}
+      {/* ============================================================== */}
       <section id="who-its-for" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-24">
         <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
           <Badge variant="primary" size="md">
@@ -398,47 +279,47 @@ export function LandingPage() {
             Who MaatruCare Serves
           </h2>
           <p className="text-base text-brand-muted">
-            Designed for the three core roles powering maternal health.
+            Designed for the three core roles powering maternal health delivery.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {/* Persona 1 */}
-          <Card className="bg-white border-brand-lavender-light p-8 shadow-card flex flex-col justify-between">
+          <Card className="bg-white border-brand-lavender-light p-8 shadow-sm flex flex-col justify-between space-y-6">
             <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-brand-lavender text-brand-primary flex items-center justify-center">
-                <Heart className="w-6 h-6" />
+              <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                <Heart className="w-6 h-6 fill-rose-500" />
               </div>
               <h3 className="text-lg font-bold text-brand-deep">
-                Pregnant Women & Families
+                Expectant Mothers & Families
               </h3>
               <p className="text-xs text-brand-muted leading-relaxed">
                 Take complete ownership of your pregnancy journey. Arrive at any hospital with your full medical context, medications, and allergies instantly available to doctors.
               </p>
               <ul className="text-xs space-y-2 text-brand-text pt-2">
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand-success" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                   <span>Personal pregnancy care packet</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand-success" />
-                  <span>One-touch emergency handover</span>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>One-touch SOS emergency pass</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand-success" />
-                  <span>Full consent control & trusted contacts</span>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Granular field-level consent</span>
                 </li>
               </ul>
             </div>
-            <div className="pt-6 mt-6 border-t border-brand-lavender text-xs text-brand-muted">
-              Role: Patient Dashboard
+            <div className="pt-4 border-t border-slate-100 text-xs text-brand-muted">
+              Role: Patient Portal
             </div>
           </Card>
 
           {/* Persona 2 */}
-          <Card className="bg-white border-brand-lavender-light p-8 shadow-card flex flex-col justify-between">
+          <Card className="bg-white border-brand-lavender-light p-8 shadow-sm flex flex-col justify-between space-y-6">
             <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-brand-lavender text-brand-primary flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
                 <Stethoscope className="w-6 h-6" />
               </div>
               <h3 className="text-lg font-bold text-brand-deep">
@@ -449,28 +330,28 @@ export function LandingPage() {
               </p>
               <ul className="text-xs space-y-2 text-brand-text pt-2">
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand-success" />
-                  <span>Assigned patient registry</span>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Assigned sector roster</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand-success" />
-                  <span>Assisted referral initiation</span>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Antenatal check-in recording</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand-success" />
-                  <span>Post-discharge follow-up task tracking</span>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Post-discharge follow-up execution</span>
                 </li>
               </ul>
             </div>
-            <div className="pt-6 mt-6 border-t border-brand-lavender text-xs text-brand-muted">
-              Role: ASHA / ANM Workspace
+            <div className="pt-4 border-t border-slate-100 text-xs text-brand-muted">
+              Role: Community ASHA Workspace
             </div>
           </Card>
 
           {/* Persona 3 */}
-          <Card className="bg-white border-brand-lavender-light p-8 shadow-card flex flex-col justify-between">
+          <Card className="bg-white border-brand-lavender-light p-8 shadow-sm flex flex-col justify-between space-y-6">
             <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-brand-lavender text-brand-primary flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-700 flex items-center justify-center">
                 <Building2 className="w-6 h-6" />
               </div>
               <h3 className="text-lg font-bold text-brand-deep">
@@ -481,30 +362,32 @@ export function LandingPage() {
               </p>
               <ul className="text-xs space-y-2 text-brand-text pt-2">
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand-success" />
-                  <span>Incoming referral triage queue</span>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Pre-arrival bay & bed reservation</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand-success" />
-                  <span>Arrival & care status timestamping</span>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Gate arrival verification</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand-success" />
-                  <span>Accountable follow-up owner assignment</span>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Mandatory follow-up assignment</span>
                 </li>
               </ul>
             </div>
-            <div className="pt-6 mt-6 border-t border-brand-lavender text-xs text-brand-muted">
-              Role: Hospital Coordinator Dashboard
+            <div className="pt-4 border-t border-slate-100 text-xs text-brand-muted">
+              Role: Hospital Triage Desk
             </div>
           </Card>
         </div>
       </section>
 
-      {/* PRIVACY AND CONSENT SECTION */}
+      {/* ============================================================== */}
+      {/* SECTION 4: PRIVACY, CONSENT & DATA SOVEREIGNTY                 */}
+      {/* ============================================================== */}
       <section id="privacy" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-24">
-        <div className="bg-white rounded-3xl border border-brand-lavender-light p-8 sm:p-12 shadow-card space-y-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-brand-lavender pb-8">
+        <div className="bg-white rounded-3xl border border-brand-lavender-light p-8 sm:p-12 shadow-sm space-y-8">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-brand-lavender-light pb-8">
             <div className="space-y-2 max-w-2xl">
               <Badge variant="success" size="md">
                 Privacy & Data Governance
@@ -513,72 +396,74 @@ export function LandingPage() {
                 Privacy, Consent and Patient Rights by Design
               </h2>
               <p className="text-sm text-brand-muted leading-relaxed">
-                Maternal health data is extraordinarily sensitive. MaatruCare is engineered with strict consent boundaries, zero unauthorized sharing, and backend cryptographic isolation.
+                Maternal health data is extraordinarily sensitive. MaatruCare is engineered with strict consent boundaries, zero unauthorized sharing, and database-layer cryptographic isolation.
               </p>
             </div>
 
             <div className="shrink-0 p-4 rounded-2xl bg-brand-lavender/60 border border-brand-lavender-light flex items-center gap-3">
-              <Lock className="w-8 h-8 text-brand-primary" />
+              <Lock className="w-7 h-7 text-brand-primary" />
               <div className="text-xs">
                 <strong className="block text-brand-deep">PostgreSQL Row-Level Security</strong>
-                <span className="text-brand-muted">Enforced on every medical query</span>
+                <span className="text-brand-muted">Enforced on every query</span>
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
-            <div className="space-y-2 p-4 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light">
+            <div className="space-y-2 p-4 rounded-2xl bg-slate-50 border border-slate-200">
               <span className="font-bold text-brand-deep flex items-center gap-1.5 text-sm">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                Granular Field Consent
+                Granular Field-Level Consent
               </span>
               <p className="text-brand-muted leading-relaxed">
                 Patients independently authorize which sections (e.g. reproductive history, family contacts, diagnostic scans) can be shared during hospital handovers.
               </p>
             </div>
 
-            <div className="space-y-2 p-4 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light">
+            <div className="space-y-2 p-4 rounded-2xl bg-slate-50 border border-slate-200">
               <span className="font-bold text-brand-deep flex items-center gap-1.5 text-sm">
-                <Eye className="w-4 h-4 text-brand-primary" />
+                <ShieldCheck className="w-4 h-4 text-brand-primary" />
+                Clinical Access Barrier
+              </span>
+              <p className="text-brand-muted leading-relaxed">
+                Trusted family contacts receive transit and referral alerts only; direct query access to medical scans, lab values, and clinical notes is strictly blocked.
+              </p>
+            </div>
+
+            <div className="space-y-2 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <span className="font-bold text-brand-deep flex items-center gap-1.5 text-sm">
+                <Activity className="w-4 h-4 text-emerald-600" />
                 Immutable Audit Trail
               </span>
               <p className="text-brand-muted leading-relaxed">
                 Every record access, report viewing, handover generation, and referral transition is permanently recorded with actor identity and timestamp.
               </p>
             </div>
-
-            <div className="space-y-2 p-4 rounded-xl bg-brand-lavender/30 border border-brand-lavender-light">
-              <span className="font-bold text-brand-deep flex items-center gap-1.5 text-sm">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                Synthetic Test Guardrail
-              </span>
-              <p className="text-brand-muted leading-relaxed">
-                All hackathon data is synthetic. No real patient health records or emergency dispatch lines are used during demonstrations.
-              </p>
-            </div>
           </div>
         </div>
       </section>
 
-      {/* CALL TO ACTION BANNER */}
+      {/* ============================================================== */}
+      {/* SECTION 5: CALL TO ACTION BANNER                               */}
+      {/* ============================================================== */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="bg-gradient-to-r from-brand-primary to-brand-deep text-white rounded-3xl p-8 sm:p-14 text-center space-y-6 shadow-xl">
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight max-w-2xl mx-auto">
             Ready to experience connected maternal care?
           </h2>
           <p className="text-brand-lavender text-base max-w-xl mx-auto">
-            Explore our interactive referral journey or inspect backend health diagnostics.
+            Sign in to your role-specific portal or inspect our system health diagnostics.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
-            <button onClick={() => scrollTo('#preview')}>
+            <Link to="/login">
               <Button
                 variant="secondary"
                 size="lg"
-                className="font-bold text-brand-deep hover:bg-white"
+                className="font-bold text-brand-deep hover:bg-white shadow-md"
               >
-                Launch Live Demo
+                Sign In to Portal
               </Button>
-            </button>
+            </Link>
             <Link to="/status">
               <Button
                 variant="outline"
@@ -586,7 +471,7 @@ export function LandingPage() {
                 className="border-white/30 text-white hover:bg-white/10"
                 leftIcon={<Activity className="w-4 h-4 text-emerald-400" />}
               >
-                Check System Status (/status)
+                System Diagnostics (/status)
               </Button>
             </Link>
           </div>
